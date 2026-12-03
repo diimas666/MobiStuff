@@ -202,7 +202,7 @@ async function main() {
   const isFullSync = !categoryFilter && productLimit === 0;
 
   console.log('🔄 Синхронизация ассортимента MMA → MobiStuff');
-  console.log(`   Наценка: ступінчаста від опту (×2.6 до 30 грн … ×1.3 від 1000 грн), не дорожче 95% РРЦ`);
+  console.log(`   Наценка: ступінчаста від опту (кабелі/навушники мін. +120%), ціна на рівні РРЦ (як ринок)`);
   const { rate, source } = await loadUsdRate();
   console.log(`   Курс $: ${rate} ₴ (джерело: ${source})`);
   console.log(`   Оптові ціни MMA у: ${sourceCurrency()}`);

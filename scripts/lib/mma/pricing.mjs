@@ -2,6 +2,7 @@ import { resolveUsdRate } from '../../../lib/usdRateSources.mjs';
 import {
   isCableCategory,
   isGlassCategory,
+  isHeadphoneCategory,
   isMiceCategory,
 } from './categoryMap.mjs';
 
@@ -24,8 +25,10 @@ const PRICE_BANDS = [
 /** Мінімальний заробіток з одиниці, грн: пакування, комісія післяплати, відмови */
 const MIN_PROFIT = 35;
 
+// minMult — мінімальний множник від опту незалежно від діапазону (напр. кабелі/навушники ×2.2 = +120%)
 const MARKUP_RULES = [
-  { test: isCableCategory, accessory: true, label: 'кабелі/зарядки' },
+  { test: isCableCategory, accessory: true, minMult: 2.2, label: 'кабелі/зарядки' },
+  { test: isHeadphoneCategory, accessory: true, minMult: 2.2, label: 'навушники/гарнітури' },
   { test: isGlassCategory, accessory: true, label: 'захисне скло' },
   { test: isMiceCategory, accessory: false, label: 'мишки' },
 ];
@@ -35,7 +38,8 @@ const DEFAULT_MARKUP = { accessory: false, label: 'стандарт' };
 /** Множник для оптової ціни (грн) */
 export function multiplierFor(baseUah, rule = DEFAULT_MARKUP) {
   const band = PRICE_BANDS.find(([max]) => baseUah < max) ?? PRICE_BANDS.at(-1);
-  return rule.accessory ? band[2] : band[1];
+  const m = rule.accessory ? band[2] : band[1];
+  return rule.minMult ? Math.max(m, rule.minMult) : m;
 }
 
 /** «Красива» ціна: 87 → 89, 143 → 149, 1263 → 1269 */
@@ -103,9 +107,8 @@ export function getMarkupPercent(categorySlug, subcategorySlug, breadcrumbs, tit
 /**
  * Роздрібна ціна:
  *  - з оптової за ступінчастою наценкою;
- *  - якщо є рекомендована роздрібна (РРЦ) — близько 90% РРЦ: великі магазини
- *    продають по РРЦ, ми трохи дешевше, але не демпінгуємо. Не дорожче 95% РРЦ
- *    і не дешевше за опт × 1.25 (щоб не піти в мінус);
+ *  - якщо є рекомендована роздрібна (РРЦ) — тримаємо ціну на рівні ринку (≈РРЦ, «як Розетка»):
+ *    ставимо приблизно РРЦ, але не дешевше за опт × 1.25 (щоб не піти в мінус);
  *  - без оптової — РРЦ.
  */
 export function retailPriceFor(wholesale, rrp, context, currency = sourceCurrency()) {
@@ -115,8 +118,9 @@ export function retailPriceFor(wholesale, rrp, context, currency = sourceCurrenc
   if (!rrpUah) return { price: fromWholesale, suspicious: false };
   const baseUah = toUah(wholesale, currency);
   if (fromWholesale > rrpUah * 1.6) return { price: rrpUah, suspicious: true };
-  const cap = prettyPrice(Math.floor(rrpUah * 0.95) - 1);
-  const target = Math.max(fromWholesale, prettyPrice(Math.floor(rrpUah * 0.9) - 1));
+  // Ціна на рівні РРЦ (ринкова, як у великих магазинів), не дорожче самої РРЦ
+  const cap = prettyPrice(rrpUah);
+  const target = Math.max(fromWholesale, rrpUah);
   const floor = Math.ceil(baseUah * 1.25);
   return { price: Math.max(floor, Math.min(target, cap)), suspicious: false };
 }

@@ -95,6 +95,15 @@ export function isGlassCategory(
   );
 }
 
+/** Навушники / гарнітури — мінімум +120% */
+export function isHeadphoneCategory(categorySlug, subcategorySlug, breadcrumbs = [], title = '') {
+  if (categorySlug === 'category-naushniki') return true;
+  const haystack = categoryHaystack(categorySlug, subcategorySlug, breadcrumbs);
+  if (/category-naushniki|naushniki/.test(haystack)) return true;
+  const t = (title || '').toLowerCase();
+  return /(^|[^а-яіїєґ])(навушник|гарнітур)|\b(earbud|earphone|headphone|headset|tws)\b/.test(t);
+}
+
 /** Мишки — +50% */
 export function isMiceCategory(categorySlug, subcategorySlug, breadcrumbs = []) {
   // Звичайні та ігрові мишки (category-mishi, category-igrovie-mishi)

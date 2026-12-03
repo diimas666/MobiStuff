@@ -11,10 +11,16 @@ const MARKUP_RULES = [
     example: 'чохли, навушники, павербанки, годинники…',
   },
   {
-    percent: 80,
+    percent: 120,
     label: 'Кабелі та зарядки',
     categories: 'category-zaryadki-i-kabeli',
     example: 'Lightning, Type-C, USB, бездротові зарядки, мульті…',
+  },
+  {
+    percent: 120,
+    label: 'Навушники та гарнітури',
+    categories: 'category-naushniki',
+    example: 'TWS, провідні, ігрові гарнітури…',
   },
   {
     percent: 80,
