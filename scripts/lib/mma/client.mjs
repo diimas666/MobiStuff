@@ -220,7 +220,7 @@ export class MmaClient {
 }
 
 export function mapAvailability(status) {
-  return ['AVAILABLE', 'RUNNING_OUT', 'ARRIVAL', 'EXPECTED_ARRIVAL'].includes(
-    status
-  );
+  // Тільки товари, які фактично є на складі MMA ('AVAILABLE' або закінчуються 'RUNNING_OUT').
+  // Статуси 'ARRIVAL' та 'EXPECTED_ARRIVAL' означають, що товару ще немає в наявності (очікується).
+  return ['AVAILABLE', 'RUNNING_OUT'].includes(status);
 }

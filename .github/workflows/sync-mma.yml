@@ -1,0 +1,35 @@
+name: Daily MMA Sync
+
+on:
+  schedule:
+    # Запуск каждый день в 04:00 UTC (06:00 / 07:00 по Киеву)
+    - cron: '0 4 * * *'
+  workflow_dispatch: # Кнопка ручного запуска в Actions
+
+jobs:
+  sync-mma:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline --no-audit
+
+      - name: Run MMA Sync
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          MMA_LOGIN: ${{ secrets.MMA_LOGIN }}
+          MMA_PASSWORD: ${{ secrets.MMA_PASSWORD }}
+          MMA_USD_RATE: ${{ secrets.MMA_USD_RATE }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: node scripts/syncMmaProducts.mjs

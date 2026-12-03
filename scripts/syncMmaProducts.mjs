@@ -278,13 +278,27 @@ async function main() {
   );
 
   let stale = { modifiedCount: 0 };
-  if (isFullSync && seenKeys.size > 0) {
+  let legacy = { modifiedCount: 0 };
+  // Захист від часткової відповіді MMA: не знімаємо товари з наявності,
+  // якщо цього разу отримали менше половини відомих нам позицій
+  const knownMma = await Product.countDocuments({ mmaKey: { $exists: true } });
+  const trustworthy = seenKeys.size > 0 && seenKeys.size >= knownMma * 0.5;
+  if (isFullSync && !trustworthy) {
+    console.warn(`\n⚠️  Отримано лише ${seenKeys.size} з ${knownMma} товарів — наявність не знімаю`);
+  }
+  if (isFullSync && trustworthy) {
     stale = await Product.updateMany(
       {
         mmaKey: { $exists: true, $nin: [...seenKeys] },
-        priceManuallyEdited: { $ne: true },
+        manualFields: { $ne: 'inStock' },
       },
       { $set: { inStock: false, lastSyncedAt: new Date() } }
+    );
+    // Старі товари без привʼязки до MMA (давній імпорт): наявність ніхто не оновлює,
+    // тож вони вічно «в наявності». Знімаємо, якщо наявність не виставлена вручну в адмінці.
+    legacy = await Product.updateMany(
+      { mmaKey: { $exists: false }, inStock: { $ne: false }, manualFields: { $ne: 'inStock' } },
+      { $set: { inStock: false } }
     );
   }
 
@@ -294,12 +308,34 @@ async function main() {
   console.log(`   Пропущено:   ${stats.skipped}`);
   console.log(`   Ошибок:      ${stats.errors}`);
   console.log(`   Снято с наличия (нет в MMA): ${stale.modifiedCount}`);
+  console.log(`   Снято старых товаров без MMA: ${legacy.modifiedCount}`);
 
+  const inStockNow = await Product.countDocuments({ inStock: true });
   await mongoose.disconnect();
+  await notifyTelegram(
+    `🔄 Синхронізація MMA${isFullSync && !trustworthy ? ' ⚠️ неповна' : ''}\n` +
+      `Оновлено: ${stats.updated}, нових: ${stats.created}, помилок: ${stats.errors}\n` +
+      `Знято з наявності: ${stale.modifiedCount + legacy.modifiedCount}\n` +
+      `Зараз в наявності: ${inStockNow}`
+  );
   console.log('\n✅ Готово!');
 }
 
-main().catch((err) => {
+async function notifyTelegram(text) {
+  const { TELEGRAM_BOT_TOKEN: token, TELEGRAM_CHAT_ID: chat } = process.env;
+  if (!token || !chat || process.env.SYNC_NOTIFY === '0') return;
+  try {
+    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chat, text }),
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch {}
+}
+
+main().catch(async (err) => {
   console.error('❌ Критическая ошибка:', err);
+  await notifyTelegram(`❌ Синхронізація MMA впала: ${err?.message ?? err}`);
   process.exit(1);
 });
