@@ -35,7 +35,8 @@ export async function awardCashback(orderId: string) {
   if (pct <= 0) return 0;
   await dbConnect();
   const order = await Order.findOneAndUpdate(
-    { orderId, cashbackAwarded: { $ne: true } },
+    // Партнерські замовлення (опт / дроп) вже мають знижку — кешбек не нараховуємо
+    { orderId, cashbackAwarded: { $ne: true }, partner: { $exists: false } },
     { $set: { cashbackAwarded: true } },
     { new: true, strict: false }
   ).lean<{ phone: string; total: number }>();

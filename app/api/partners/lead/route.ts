@@ -3,7 +3,14 @@ import { notifyTelegram } from '@/lib/telegram';
 import { rateLimited } from '@/lib/rateLimit';
 import { normalizeUkrainianPhone } from '@/lib/phoneUtils';
 
-const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+// Прибираємо керувальні символи та невидимі «bidi»-символи, якими підмінюють текст
+const str = (v: unknown, max = 200) =>
+  typeof v === 'string'
+    ? v
+        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '')
+        .trim()
+        .slice(0, max)
+    : '';
 
 const TYPES: Record<string, string> = {
   wholesale: 'Опт',
@@ -32,8 +39,9 @@ export async function POST(req: Request) {
   if (name.length < 2) return NextResponse.json({ message: 'Вкажіть імʼя' }, { status: 400 });
   if (!phone) return NextResponse.json({ message: 'Вкажіть коректний номер телефону' }, { status: 400 });
 
+  const source = str(b.source, 10) === 'app' ? ' (з застосунку)' : '';
   const lines = [
-    `🤝 Нова заявка: ${TYPES[type]}`,
+    `🤝 Нова заявка: ${TYPES[type]}${source}`,
     `Імʼя: ${name}`,
     `Телефон: ${phone}`,
     city && `Місто: ${city}`,

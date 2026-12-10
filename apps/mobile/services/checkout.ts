@@ -23,7 +23,14 @@ export type CheckoutResult =
 
 /** Надсилає замовлення на сервер. Успіх — лише якщо сервер його прийняв. */
 export async function submitCheckout(
-  order: CheckoutOrder & { id?: string; promoCode?: string; usePoints?: number; pointsToken?: string },
+  order: CheckoutOrder & {
+    id?: string;
+    promoCode?: string;
+    usePoints?: number;
+    pointsToken?: string;
+    /** Партнерське замовлення: опт або дропшипінг (ціни рахує сервер) */
+    partner?: Record<string, unknown>;
+  },
 ): Promise<CheckoutResult> {
   try {
     const response = await api.checkout({

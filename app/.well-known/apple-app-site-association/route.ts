@@ -24,6 +24,10 @@ export function GET() {
             { '/': '/favorites' },
             { '/': '/account' },
             { '/': '/tracking' },
+            // Партнерам: прайс-PDF лишається в браузері (друк), сторінки — в застосунку
+            { '/': '/dropshipping/price-list*', exclude: true },
+            { '/': '/partners' },
+            { '/': '/dropshipping' },
           ],
         },
       ],

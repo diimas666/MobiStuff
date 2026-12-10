@@ -21,6 +21,7 @@ import type { RootStackParamList, TabParamList } from '../navigation/types';
 import type { CartItem } from '../types/cart';
 import { formatPrice } from '../types/catalog';
 import { getCartTotals } from '../utils/cartTotals';
+import { CartPartnerNudge } from '../components/cart/CartPartnerNudge';
 import { useThemedStyles } from '../hooks/useThemedStyles';
 
 type CartNavigationProp = CompositeNavigationProp<
@@ -227,7 +228,13 @@ export function CartScreen() {
           ListHeaderComponent={listHeader}
           ListFooterComponent={
             mainItem ? (
-              <View style={{ marginTop: 18 }}>
+              <View style={{ marginTop: 18, gap: 18 }}>
+                <CartPartnerNudge
+                  total={total}
+                  onWholesaleCheckout={() => rootNav?.navigate('Checkout', { partner: 'wholesale' })}
+                  onOpenWholesale={() => rootNav?.navigate('Partners')}
+                  onOpenDrop={() => rootNav?.navigate('Dropshipping')}
+                />
                 <CrossSellSection
                   handle={mainItem.handle}
                   exclude={items.map(i => i.handle)}

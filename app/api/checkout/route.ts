@@ -45,7 +45,8 @@ export async function POST(req: NextRequest) {
       await CartDraft.updateMany({ phone: order.phone, convertedAt: { $exists: false } }, { $set: { convertedAt: new Date() } }).catch(() => {});
       await notifyTelegram(order);
       // Підтвердження клієнту (email/SMS) — не блокує відповідь при збої
-      const sent = await notifyOrderCreated(order).catch(() => []);
+      // Партнерам рахунок/реквізити надсилає менеджер; клієнту дропшипера наші ціни не показуємо
+      const sent = order.partner ? [] : await notifyOrderCreated(order).catch(() => []);
       if (sent.length) {
         await Order.updateOne({ _id: created._id }, { $push: { history: { text: `Клієнту надіслано підтвердження: ${sent.join(', ')}` } } });
       }
@@ -58,6 +59,7 @@ export async function POST(req: NextRequest) {
       paymentMethod: order.paymentMethod,
       promo: order.promo,
       pointsUsed: order.pointsUsed,
+      ...(order.partner ? { partner: { type: order.partner.type, ...(order.partner.type === 'wholesale' ? { discountPercent: order.partner.discountPercent, discount: order.partner.discount } : { codAmount: order.partner.codAmount }) } } : {}),
       // Ключ для перегляду історії замовлень цього номера (мобільний застосунок)
       // Ключ лише до цього замовлення (історія номера — тільки після коду з SMS)
       orderToken: createOrderToken(order.orderId, order.phone),

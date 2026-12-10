@@ -117,6 +117,11 @@ export function ProfileScreen() {
           <ListRow icon="phone-portrait" iconColor="#1D1D1F" label="Модель" value={myPhone ?? 'Обрати'} onPress={openPicker} />
         </ListGroup>
 
+        <ListGroup title="Для бізнесу" footer="Оптові ціни до −15% або дропшипінг без ФОП — оформлення й оплата в застосунку.">
+          <ListRow testID="profile-wholesale" icon="briefcase" iconColor="#138A47" label="Оптовим партнерам" value="до −15%" onPress={() => navigation.getParent()?.getParent()?.navigate('Partners')} />
+          <ListRow testID="profile-drop" icon="cube" iconColor="#0B1511" label="Дропшипінг" value="без ФОП" onPress={() => navigation.getParent()?.getParent()?.navigate('Dropshipping')} />
+        </ListGroup>
+
         <ListGroup title="Доставка та оплата">
           <ListRow icon="location" iconColor="#FF9500" label="Адреси доставки" onPress={go('DeliveryAddresses')} />
           <ListRow icon="card" iconColor="#007AFF" label="Способи оплати" onPress={go('PaymentMethods')} />

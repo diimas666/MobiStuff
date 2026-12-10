@@ -15,6 +15,9 @@ export const linking: LinkingOptions<RootStackParamList> = {
       Product: 'product/:handle',
       Checkout: 'checkout',
       PrivacyPolicy: 'privacy',
+      // ті самі адреси, що й на сайті: mobistuff.shop/partners, /dropshipping
+      Partners: 'partners',
+      Dropshipping: 'dropshipping',
       MainTabs: {
         screens: {
           Home: 'home',

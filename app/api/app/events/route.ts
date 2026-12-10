@@ -3,7 +3,7 @@ import dbConnect from '@/lib/dbConnect';
 import AppStat from '@/app/api/models/AppStat';
 import { rateLimited } from '@/lib/rateLimit';
 
-const ALLOWED = new Set(['app_open', 'view_product', 'add_to_cart', 'begin_checkout', 'purchase', 'search', 'push_open']);
+const ALLOWED = new Set(['app_open', 'view_product', 'add_to_cart', 'begin_checkout', 'purchase', 'search', 'push_open', 'partner_view', 'partner_lead_wholesale', 'partner_lead_drop']);
 
 /** Події застосунку пакетом: [{ name, value? }] — лише лічильники, без даних покупця */
 export async function POST(req: Request) {

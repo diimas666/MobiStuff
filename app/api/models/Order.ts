@@ -21,6 +21,8 @@ const OrderSchema = new mongoose.Schema(
     items: Array,
     createdAt: String,
     utm: { type: mongoose.Schema.Types.Mixed },
+    // Партнерське замовлення: опт (знижка за рівнем) або дропшипінг (дроп-ціна, накладений на ціну дропшипера)
+    partner: { type: mongoose.Schema.Types.Mixed },
     subtotal: Number,
     // «Купити в 1 клік» — без адреси, менеджер передзвонює
     quick: Boolean,

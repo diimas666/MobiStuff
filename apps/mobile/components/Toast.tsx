@@ -47,13 +47,14 @@ export function Toast({ toast }: Props) {
     fontSize: 14,
     lineHeight: 20,
     fontWeight: '500',
-    color: c.textOnDark,
+    // фон тосту завжди темний — текст білий в обох темах
+    color: '#FFFFFF',
   },
 }));
 
   const accentByType = {
     error: colors.danger,
-    info: colors.priceLight,
+    info: '#FFFFFF',
     success: colors.primary,
   } as const;
 

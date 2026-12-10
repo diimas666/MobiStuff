@@ -55,11 +55,28 @@ import {
 import { generateOrderId, type StoredOrder } from '../types/order';
 import { getCartTotals } from '../utils/cartTotals';
 import { normalizePhone } from '../utils/checkoutValidation';
+import { dropPriceOf, tierForUsd } from '../config/partnerTerms';
+import { usePartnerTerms } from '../hooks/usePartnerTerms';
+import { loadDropSeller, saveDropSeller } from '../services/dropSellerStorage';
+import {
+  formatCardInput,
+  normalizeUaPhone,
+  parseMoneyInput,
+  sanitizeText,
+  validateCard,
+  validatePersonName,
+  validateUaPhone,
+} from '../utils/partnerValidation';
 import { useThemedStyles } from '../hooks/useThemedStyles';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Checkout'>;
 
-export function CheckoutScreen({ navigation }: Props) {
+export function CheckoutScreen({ navigation, route }: Props) {
+  // Партнерське оформлення: опт (знижка за рівнем) або дропшипінг (дроп-ціна, отримувач — клієнт)
+  const partner = route.params?.partner;
+  const isDrop = partner === 'drop';
+  const isWholesale = partner === 'wholesale';
+  const terms = usePartnerTerms();
   const { styles, colors } = useThemedStyles(c => ({
   header: {
     flexDirection: 'row',
@@ -204,7 +221,7 @@ export function CheckoutScreen({ navigation }: Props) {
   const { items, totalQuantity, clearCart } = useCart();
   const { total: cartTotal } = useMemo(() => getCartTotals(items), [items]);
   // Великі замовлення — лише передоплата карткою (поріг з адмінки)
-  const cardOnly = cartTotal >= store.cardOnlyFrom;
+  const cardOnly = cartTotal >= store.cardOnlyFrom || Boolean(partner);
   const { addOrder } = useOrders();
   const { addresses, isHydrated: addressesHydrated, getDefaultAddress } = useDeliveryAddresses();
   const { defaultMethod, isHydrated: paymentMethodsHydrated } = usePaymentMethods();
@@ -250,13 +267,49 @@ export function CheckoutScreen({ navigation }: Props) {
   // Бали кешбеку: списати можна, якщо номер підтверджено кодом з SMS
   const loyalty = useLoyalty();
   const [usePoints, setUsePoints] = useState(false);
+  // Партнерські суми — оцінка для показу; остаточну суму рахує сервер
+  const wholesaleTier = isWholesale ? tierForUsd(terms.tiers, total / terms.usdRate) : null;
+  const wholesaleDiscount = wholesaleTier ? Math.round((total * wholesaleTier.discount) / 100) : 0;
+  const dropTotal = isDrop
+    ? items.reduce((sum, it) => sum + dropPriceOf(it.price, terms.dropPercent) * it.quantity, 0)
+    : 0;
+  const partnerTotal = isDrop ? dropTotal : total - wholesaleDiscount;
+  const [payVia, setPayVia] = useState<'card' | 'fop'>('card');
+  const [sellerName, setSellerName] = useState('');
+  const [sellerPhone, setSellerPhone] = useState('');
+  const [payoutCard, setPayoutCard] = useState('');
+  const [codInput, setCodInput] = useState('');
+  const [clientPrepaid, setClientPrepaid] = useState(false);
+  const [dropErrors, setDropErrors] = useState<Record<string, string | undefined>>({});
+  const clearDropError = (key: string) =>
+    setDropErrors(prev => (prev[key] ? { ...prev, [key]: undefined } : prev));
+  const codAmount = parseMoneyInput(codInput);
+  useEffect(() => {
+    if (!isDrop) return;
+    loadDropSeller().then(sel => {
+      if (!sel) return;
+      setSellerName(v => v || sel.name);
+      setSellerPhone(v => v || sel.phone);
+      setPayoutCard(v => v || formatCardInput(sel.card));
+    });
+  }, [isDrop]);
+  const validateDrop = () => {
+    const e: Record<string, string | undefined> = {
+      sellerName: validatePersonName(sellerName),
+      sellerPhone: validateUaPhone(sellerPhone),
+      cod: !clientPrepaid && codAmount < dropTotal ? `Не менше дроп-ціни ${formatPrice(dropTotal)}` : undefined,
+      card: clientPrepaid ? undefined : validateCard(payoutCard),
+    };
+    setDropErrors(e);
+    return !Object.values(e).some(Boolean);
+  };
   const afterPromo = total - (promo?.discount ?? 0);
   const pointsAvailable =
     loyalty.balance && loyalty.token && normalizePhone(phone) === loyalty.phone
       ? Math.min(loyalty.balance, Math.floor((afterPromo * loyalty.maxPointsPercent) / 100))
       : 0;
   const pointsUsed = usePoints ? pointsAvailable : 0;
-  const payable = afterPromo - pointsUsed;
+  const payable = partner ? partnerTotal : afterPromo - pointsUsed;
 
   const [showCitySuggestions, setShowCitySuggestions] = useState(false);
   const [showWarehouseSuggestions, setShowWarehouseSuggestions] = useState(false);
@@ -343,6 +396,8 @@ export function CheckoutScreen({ navigation }: Props) {
   }, [navigation]);
 
   const handleSubmit = async () => {
+    // Поля дропшипера перевіряємо одразу, щоб помилки підсвітились разом з іншими
+    const dropOk = isDrop ? validateDrop() : true;
     if (!novaPoshtaSelected) {
       showToast('Оберіть спосіб доставки', 'info');
       return;
@@ -364,6 +419,16 @@ export function CheckoutScreen({ navigation }: Props) {
       return;
     }
 
+    if (isWholesale && !wholesaleTier) {
+      showToast(`Оптова ціна — від $${Math.min(...terms.tiers.map(t => t.fromUsd))} у кошику`, 'info');
+      return;
+    }
+
+    if (!dropOk) {
+      showToast('Перевірте дані дропшипера', 'info');
+      return;
+    }
+
     setConsentError(false);
 
     const trimmedName = name.trim();
@@ -379,8 +444,8 @@ export function CheckoutScreen({ navigation }: Props) {
       lastName: restName.join(' '),
       phone: trimmedPhone,
       email: email.trim() || undefined,
-      comment: comment.trim() || undefined,
-      paymentMethod: mapPaymentMethodToOrder(selectedPaymentMethod),
+      comment: sanitizeText(comment, 1000, { multiline: true }) || undefined,
+      paymentMethod: partner ? 'card' : mapPaymentMethodToOrder(selectedPaymentMethod),
       city: trimmedCity,
       cityRef,
       warehouse: trimmedWarehouse,
@@ -393,10 +458,26 @@ export function CheckoutScreen({ navigation }: Props) {
     setIsSubmitting(true);
 
     // Замовлення вважаємо оформленим лише коли сервер його прийняв
+    const partnerPayload = isWholesale
+      ? { type: 'wholesale' as const, payVia }
+      : isDrop
+        ? {
+            type: 'drop' as const,
+            payVia,
+            sellerName: sanitizeText(sellerName, 80),
+            sellerPhone: normalizeUaPhone(sellerPhone) ?? '',
+            clientPrepaid,
+            ...(clientPrepaid ? {} : { codAmount, payoutCard: payoutCard.replace(/\D/g, '') }),
+          }
+        : undefined;
     const result = await submitCheckout({
       ...order,
-      promoCode: promo?.code,
-      ...(pointsUsed > 0 ? { usePoints: pointsUsed, pointsToken: loyalty.token ?? undefined } : {}),
+      ...(partnerPayload
+        ? { partner: partnerPayload }
+        : {
+            promoCode: promo?.code,
+            ...(pointsUsed > 0 ? { usePoints: pointsUsed, pointsToken: loyalty.token ?? undefined } : {}),
+          }),
     });
     if (!result.ok) {
       showToast(result.error, 'error');
@@ -411,6 +492,13 @@ export function CheckoutScreen({ navigation }: Props) {
       paymentMethod: result.paymentMethod ?? order.paymentMethod,
     };
     await addOrder(saved).catch(() => {});
+    if (isDrop) {
+      void saveDropSeller({
+        name: sanitizeText(sellerName, 80),
+        phone: normalizeUaPhone(sellerPhone) ?? '',
+        card: clientPrepaid ? '' : payoutCard.replace(/\D/g, ''),
+      }).catch(() => {});
+    }
     await persistProfile().catch(() => {});
     // Сповіщення про статус: питаємо дозвіл після першого замовлення
     void askPushPermissionOnce().then(() => syncPushToken());
@@ -483,7 +571,9 @@ export function CheckoutScreen({ navigation }: Props) {
 
       <View style={styles.header}>
         <BackButton onPress={() => navigation.goBack()} />
-        <Text style={styles.headerTitle}>Оформлення замовлення</Text>
+        <Text style={styles.headerTitle}>
+          {isWholesale ? 'Оптове замовлення' : isDrop ? 'Дроп-замовлення' : 'Оформлення замовлення'}
+        </Text>
         <View style={styles.headerSpacer} />
       </View>
 
@@ -504,7 +594,74 @@ export function CheckoutScreen({ navigation }: Props) {
             ))}
           </CheckoutSection>
 
-          <CheckoutSection title="Контактні дані">
+          {isDrop ? (
+            <CheckoutSection title="Ви — дропшипер">
+              <CheckoutField
+                testID="drop-seller-name"
+                label="Ваше ім'я"
+                icon="person-circle-outline"
+                value={sellerName}
+                onChangeText={v => { setSellerName(v); clearDropError('sellerName'); }}
+                placeholder="Як до вас звертатися"
+                autoCapitalize="words"
+                maxLength={80}
+                errorText={dropErrors.sellerName}
+              />
+              <CheckoutField
+                testID="drop-seller-phone"
+                label="Ваш телефон"
+                icon="call-outline"
+                value={sellerPhone}
+                onChangeText={v => { setSellerPhone(v.replace(/[^\d+\s()-]/g, '')); clearDropError('sellerPhone'); }}
+                placeholder="+380 XX XXX XX XX"
+                keyboardType="phone-pad"
+                maxLength={19}
+                errorText={dropErrors.sellerPhone}
+              />
+              <CheckoutRadioRow
+                label="Накладений платіж на мою ціну"
+                hint="Клієнт платить у відділенні, ми переказуємо гроші вам на картку"
+                selected={!clientPrepaid}
+                onPress={() => setClientPrepaid(false)}
+              />
+              <CheckoutRadioRow
+                label="Клієнт уже оплатив мені"
+                hint="Відправимо без накладеного платежу"
+                selected={clientPrepaid}
+                onPress={() => setClientPrepaid(true)}
+              />
+              {!clientPrepaid ? (
+                <>
+                  <CheckoutField
+                    testID="drop-cod"
+                    label="Ціна для клієнта (накладений платіж), ₴"
+                    icon="cash-outline"
+                    value={codInput}
+                    onChangeText={v => { setCodInput(String(parseMoneyInput(v) || '')); clearDropError('cod'); }}
+                    placeholder={`Не менше ${dropTotal}`}
+                    keyboardType="number-pad"
+                    maxLength={7}
+                    errorText={dropErrors.cod}
+                  />
+                  <CheckoutField
+                    testID="drop-card"
+                    label="Картка для виплати"
+                    icon="card-outline"
+                    value={payoutCard}
+                    onChangeText={v => { setPayoutCard(formatCardInput(v)); clearDropError('card'); }}
+                    placeholder="0000 0000 0000 0000"
+                    keyboardType="number-pad"
+                    maxLength={19}
+                    textContentType="none"
+                    autoComplete="off"
+                    errorText={dropErrors.card}
+                  />
+                </>
+              ) : null}
+            </CheckoutSection>
+          ) : null}
+
+          <CheckoutSection title={isDrop ? 'Отримувач — ваш клієнт' : 'Контактні дані'}>
             <CheckoutField
               label="Ім'я та прізвище"
               icon="person-outline"
@@ -622,6 +779,40 @@ export function CheckoutScreen({ navigation }: Props) {
             />
           </CheckoutSection>
 
+          {partner ? (
+            <CheckoutSection title={isDrop ? 'Оплата дроп-ціни' : 'Оплата'}>
+              <CheckoutRadioRow
+                label="Переказ на картку"
+                hint="Реквізити — нижче, відправимо після оплати"
+                selected={payVia === 'card'}
+                onPress={() => setPayVia('card')}
+              />
+              <CheckoutRadioRow
+                label="Рахунок на ФОП"
+                hint="Безготівково з рахунку ФОП чи компанії"
+                selected={payVia === 'fop'}
+                onPress={() => setPayVia('fop')}
+              />
+              {payVia === 'card' ? (
+                <View style={styles.cardBlock}>
+                  <Text style={styles.cardLabel}>Номер картки для оплати</Text>
+                  <Text style={styles.cardNumber} selectable>
+                    {store.cardPaymentDetails || paymentCardNumber}
+                  </Text>
+                  <Text style={styles.cardHint}>
+                    Перекажіть {formatPrice(payable)} і вкажіть номер замовлення в призначенні платежу
+                  </Text>
+                </View>
+              ) : (
+                <View style={styles.cardBlock}>
+                  <Text style={styles.cardLabel}>Рахунок-фактура</Text>
+                  <Text style={styles.cardHint}>
+                    Менеджер надішле рахунок з реквізитами ФОП (IBAN) протягом 30 хвилин у робочий час. Документи — рахунок і видаткова накладна.
+                  </Text>
+                </View>
+              )}
+            </CheckoutSection>
+          ) : (
           <CheckoutSection title="Оплата">
 
             <CheckoutRadioRow
@@ -650,6 +841,7 @@ export function CheckoutScreen({ navigation }: Props) {
               </View>
             ) : null}
           </CheckoutSection>
+          )}
 
           <CheckoutConsentCheckbox
             checked={personalDataConsent}
@@ -664,12 +856,44 @@ export function CheckoutScreen({ navigation }: Props) {
           <View style={styles.totalsCard}>
             <View style={styles.totalRow}>
               <Text style={styles.totalLabel}>
-                Товари ({totalQuantity})
+                {partner ? 'За цінами сайту' : 'Товари'} ({totalQuantity})
               </Text>
               <Text style={styles.totalValue}>{formatPrice(total)}</Text>
             </View>
-            <PromoCodeInput total={total} value={promo} onChange={setPromo} />
-            {pointsAvailable > 0 ? (
+            {isWholesale ? (
+              <View style={styles.totalRow}>
+                <Text style={[styles.totalLabel, { color: colors.primary }]}>
+                  {wholesaleTier ? `Оптова знижка «${wholesaleTier.name}» −${wholesaleTier.discount}%` : 'Оптова знижка — від $300'}
+                </Text>
+                <Text style={[styles.totalValue, { color: colors.primary }]}>−{formatPrice(wholesaleDiscount)}</Text>
+              </View>
+            ) : null}
+            {isDrop ? (
+              <>
+                <View style={styles.totalRow}>
+                  <Text style={styles.totalLabel}>Сервіс ФОП +{terms.dropPercent}%</Text>
+                  <Text style={styles.totalValue}>+{formatPrice(dropTotal - total)}</Text>
+                </View>
+                {!clientPrepaid && codAmount > 0 ? (
+                  <>
+                    <View style={styles.totalRow}>
+                      <Text style={styles.totalLabel}>Клієнт платить при отриманні</Text>
+                      <Text style={styles.totalValue}>{formatPrice(codAmount)}</Text>
+                    </View>
+                    <View style={styles.totalRow}>
+                      <Text style={[styles.totalLabel, { color: codAmount >= dropTotal ? colors.primary : colors.danger }]}>
+                        {codAmount >= dropTotal ? 'Ваш заробіток' : 'Нижче дроп-ціни'}
+                      </Text>
+                      <Text style={[styles.totalValue, { color: codAmount >= dropTotal ? colors.primary : colors.danger }]}>
+                        {formatPrice(codAmount - dropTotal)}
+                      </Text>
+                    </View>
+                  </>
+                ) : null}
+              </>
+            ) : null}
+            {!partner ? <PromoCodeInput total={total} value={promo} onChange={setPromo} /> : null}
+            {!partner && pointsAvailable > 0 ? (
               <Pressable accessibilityRole="switch" accessibilityState={{ checked: usePoints }} onPress={() => setUsePoints(v => !v)} style={styles.totalRow}>
                 <Text style={[styles.totalLabel, { color: colors.text }]}>
                   Списати бали (є {loyalty.balance})
@@ -690,7 +914,7 @@ export function CheckoutScreen({ navigation }: Props) {
               </View>
             ) : null}
             <View style={[styles.totalRow, styles.grandTotalRow]}>
-              <Text style={styles.grandTotalLabel}>Всього до сплати</Text>
+              <Text style={styles.grandTotalLabel}>{isDrop ? 'Дроп-ціна до сплати' : 'Всього до сплати'}</Text>
               <Text style={styles.grandTotalValue}>{formatPrice(payable)}</Text>
             </View>
           </View>
@@ -699,6 +923,7 @@ export function CheckoutScreen({ navigation }: Props) {
         <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <Pressable
             accessibilityRole="button"
+            testID="checkout-submit"
             disabled={isSubmitting}
             onPress={handleSubmit}
             style={({ pressed }) => [
@@ -711,9 +936,13 @@ export function CheckoutScreen({ navigation }: Props) {
             ) : (
               <>
                 <Text style={styles.submitText}>
-                  {selectedPaymentMethod === 'cod'
-                    ? 'Оформити замовлення'
-                    : 'Підтвердити замовлення'}
+                  {partner
+                    ? isDrop
+                      ? 'Передати замовлення'
+                      : 'Оформити оптом'
+                    : selectedPaymentMethod === 'cod'
+                      ? 'Оформити замовлення'
+                      : 'Підтвердити замовлення'}
                 </Text>
                 <Ionicons name="arrow-forward" size={18} color={colors.onPrimary} />
               </>

@@ -96,6 +96,9 @@ export const api = {
   validatePromo: (body: unknown) =>
     request('/api/promo/validate', { method: 'POST', body: JSON.stringify(body) }),
   brands: () => request('/api/brands'),
+  partnerTerms: () => request('/api/partners/terms'),
+  partnerLead: (body: unknown) =>
+    request('/api/partners/lead', { method: 'POST', body: JSON.stringify(body) }),
   support: (body: unknown) =>
     request('/api/support', {
       method: 'POST',

@@ -33,8 +33,13 @@ export type RootStackParamList = {
   /** product — з картки; handle — з посилання mobistuff://product/<handle> */
   Product: { product?: HomeProduct; handle?: string };
   Brand: { brand: BrandItem };
-  Checkout: undefined;
+  /** partner — оформлення як оптовик або дропшипер */
+  Checkout: { partner?: 'wholesale' | 'drop' } | undefined;
   PrivacyPolicy: undefined;
+  /** Оптовим партнерам */
+  Partners: undefined;
+  /** Дропшипінг */
+  Dropshipping: undefined;
 };
 
 export type TabParamList = {

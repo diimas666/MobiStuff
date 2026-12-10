@@ -23,7 +23,9 @@ const esc = (v: unknown) =>
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 
 const csvCell = (v: unknown) => {
-  const s = String(v ?? '').replace(/\r?\n/g, ' ');
+  let s = String(v ?? '').replace(/\r?\n/g, ' ');
+  // Захист від формул в Excel (CSV injection): текст, що починається з = + - @, робимо звичайним текстом
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[";]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 

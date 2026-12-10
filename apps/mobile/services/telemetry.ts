@@ -5,7 +5,7 @@ import { api } from '../config/api';
  * Статистика застосунку (лише лічильники подій, без персональних даних)
  * і звіти про помилки. Події відправляються пакетом.
  */
-export type AppEventName = 'app_open' | 'view_product' | 'add_to_cart' | 'begin_checkout' | 'purchase' | 'search' | 'push_open';
+export type AppEventName = 'app_open' | 'view_product' | 'add_to_cart' | 'begin_checkout' | 'purchase' | 'search' | 'push_open' | 'partner_view' | 'partner_lead_wholesale' | 'partner_lead_drop';
 
 import { APP_VERSION } from '../constants/appVersion';
 let queue: { name: AppEventName; value?: number }[] = [];

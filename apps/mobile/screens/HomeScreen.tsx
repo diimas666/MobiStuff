@@ -26,6 +26,8 @@ import { useHomeData } from '../hooks/useHomeData';
 import { usePromotions } from '../hooks/usePromotions';
 import { useAppConfig } from '../hooks/useAppConfig';
 import { AppBannerCarousel } from '../components/home/AppBannerCarousel';
+import { PartnerTeaser } from '../components/home/PartnerTeaser';
+import { usePartnerTerms } from '../hooks/usePartnerTerms';
 import { openPromoCategory } from '../navigation/categoriesTabListeners';
 import type { RootStackParamList, TabParamList } from '../navigation/types';
 import type { BrandItem } from '../types/brand';
@@ -52,6 +54,7 @@ export function HomeScreen() {
   const { items: viewedProducts } = useViewedProducts();
   const { isFavorite, toggleFavorite } = useFavorites();
   const { addToCart, items } = useCart();
+  const partnerTerms = usePartnerTerms();
 
   const openProduct = (product: HomeProduct) => {
     navigation.navigate('Product', { product });
@@ -151,6 +154,11 @@ export function HomeScreen() {
                 params: { category },
               })
             }
+          />
+          <PartnerTeaser
+            maxDiscount={Math.max(...partnerTerms.tiers.map(t => t.discount))}
+            onWholesale={() => navigation.navigate('Partners')}
+            onDrop={() => navigation.navigate('Dropshipping')}
           />
           <PopularProductsSection
             items={popular}
