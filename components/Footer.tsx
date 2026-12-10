@@ -31,6 +31,8 @@ const columns = [
     title: 'MobiStuff',
     links: [
       { href: '/about', label: 'Про нас' },
+      { href: '/partners', label: 'Оптовим партнерам' },
+      { href: '/dropshipping', label: 'Дропшипінг' },
       { href: '/contacts', label: 'Контакти' },
       { href: '/privacy', label: 'Політика конфіденційності' },
     ],
@@ -41,7 +43,7 @@ export default async function Footer() {
   const settings = await getStoreSettings();
   const storePolicies = policyTexts(settings.freeDeliveryFrom, settings.cardOnlyFrom);
   return (
-    <footer className="mt-20 border-t border-line-soft bg-canvas text-[13px] text-ink-2">
+    <footer className="site-footer mt-20 border-t border-line-soft bg-canvas text-[13px] text-ink-2">
       <Container className="py-10 sm:py-14">
         <p className="max-w-3xl border-b border-line-soft pb-6 leading-relaxed">
           {storePolicies.freeDelivery}. {storePolicies.cardOnly}. {storePolicies.codAvailable}.

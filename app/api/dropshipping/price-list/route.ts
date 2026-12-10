@@ -1,0 +1,123 @@
+import { getPriceList, type PriceListRow } from '@/lib/partnerPriceList';
+import { catalogCategory } from '@/data/catalogCategory';
+import { DROP_SERVICE_PERCENT } from '@/data/partnerTerms';
+import { SITE_NAME, absoluteUrl } from '@/lib/site';
+import { rateLimited } from '@/lib/rateLimit';
+
+/**
+ * Вивантаження прайсу для дропшиперів:
+ *   ?format=csv  — Excel (CSV з BOM і «;», відкривається в Excel / Google Таблицях)
+ *   ?format=xml  — YML для Prom.ua, Rozetka, Хорошоп, OpenCart; <price> = дроп-ціна + ?markup=N% (за замовчуванням 20%)
+ *   ?category=<slug>  ?inStock=1
+ * PDF — сторінка /dropshipping/price-list (друк → «Зберегти як PDF»).
+ */
+export const revalidate = 3600;
+
+const DEFAULT_FEED_MARKUP = 20;
+
+const esc = (v: unknown) =>
+  String(v ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+     
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
+
+/** Текст для CDATA: без керівних символів і без «]]>» */
+const cdata = (v: string) =>
+   
+  v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/]]>/g, ']]]]><![CDATA[>');
+
+const csvCell = (v: unknown) => {
+  let s = String(v ?? '').replace(/\r?\n/g, ' ');
+  // захист від формул у Excel / Google Таблицях
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[";]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+function toCsv(rows: PriceListRow[]) {
+  const head = ['Артикул', 'Назва', 'Бренд', 'Категорія', 'Підкатегорія', 'Ціна на сайті, грн', `Дроп-ціна (+${DROP_SERVICE_PERCENT}%), грн`, 'Наявність', 'Посилання', 'Фото'];
+  const lines = rows.map((r) =>
+    [r.id, r.title, r.brand, r.category, r.subcategory, r.price, r.dropPrice, r.inStock ? 'В наявності' : 'Немає', r.url, r.image]
+      .map(csvCell)
+      .join(';')
+  );
+  // BOM — щоб Excel одразу показав кирилицю
+  return '﻿' + [head.join(';'), ...lines].join('\r\n');
+}
+
+function toYml(rows: PriceListRow[], markup: number) {
+  const usedCats = new Set(rows.map((r) => r.categorySlug));
+  const cats = catalogCategory.filter((c) => usedCats.has(c.slug));
+  const catId = new Map(cats.map((c, i) => [c.slug, i + 1]));
+  const date = new Date().toISOString().slice(0, 16).replace('T', ' ');
+
+  const offers = rows
+    .filter((r) => r.image)
+    .map(
+      (r) => `      <offer id="${esc(r.id)}" available="${r.inStock}">
+        <url>${esc(r.url)}</url>
+        <price>${Math.ceil(r.dropPrice * (1 + markup / 100))}</price>
+        <currencyId>UAH</currencyId>
+        <categoryId>${catId.get(r.categorySlug) ?? 0}</categoryId>
+${[r.image, ...r.images.filter((i) => i !== r.image)].slice(0, 10).map((i) => `        <picture>${esc(i)}</picture>`).join('\n')}
+        <name>${esc(r.title)}</name>
+        <vendor>${esc(r.brand || SITE_NAME)}</vendor>
+        <vendorCode>${esc(r.id)}</vendorCode>
+        <description><![CDATA[${cdata(r.description.slice(0, 3000))}]]></description>
+        <param name="Дроп-ціна">${r.dropPrice}</param>
+      </offer>`
+    )
+    .join('\n');
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<yml_catalog date="${date}">
+  <shop>
+    <name>${esc(SITE_NAME)}</name>
+    <company>${esc(SITE_NAME)}</company>
+    <url>${esc(absoluteUrl('/'))}</url>
+    <currencies><currency id="UAH" rate="1"/></currencies>
+    <categories>
+${cats.map((c) => `      <category id="${catId.get(c.slug)}">${esc(c.title)}</category>`).join('\n')}
+    </categories>
+    <offers>
+${offers}
+    </offers>
+  </shop>
+</yml_catalog>`;
+}
+
+export async function GET(req: Request) {
+  const sp = new URL(req.url).searchParams;
+  const format = sp.get('format') === 'xml' ? 'xml' : 'csv';
+  // XML-фід регулярно забирають маркетплейси з одних і тих самих IP — для нього ліміт значно вищий
+  if (rateLimited(req, `price-list-${format}`, format === 'xml' ? 600 : 30, 10 * 60 * 1000)) {
+    return new Response('Забагато запитів. Спробуйте пізніше.', { status: 429 });
+  }
+  // наценка дропшипера для ціни у фіді, % від дроп-ціни
+  const markupRaw = Number(sp.get('markup'));
+  const markup = sp.has('markup') && Number.isFinite(markupRaw) ? Math.min(300, Math.max(0, Math.round(markupRaw))) : DEFAULT_FEED_MARKUP;
+  const categoryParam = sp.get('category') || '';
+  const category = catalogCategory.some((c) => c.slug === categoryParam) ? categoryParam : undefined;
+  const rows = await getPriceList({ category, inStockOnly: sp.get('inStock') === '1' });
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  const base = `mobistuff-drop-${category ? category.replace(/^category-/, '') + '-' : ''}${stamp}`;
+
+  if (format === 'xml') {
+    return new Response(toYml(rows, markup), {
+      headers: {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+      },
+    });
+  }
+  return new Response(toCsv(rows), {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="${base}.csv"`,
+      'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+    },
+  });
+}
