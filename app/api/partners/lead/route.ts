@@ -1,47 +1,89 @@
 import { NextResponse } from 'next/server';
-import { notifyTelegram } from '@/lib/telegram';
+import { notifyTelegram, telegramConfigured } from '@/lib/telegram';
+import { sendEmail, emailLayout } from '@/lib/customerNotify';
+import { getStoreSettings } from '@/lib/storeSettings';
 import { rateLimited } from '@/lib/rateLimit';
-import { normalizeUkrainianPhone } from '@/lib/phoneUtils';
+import { validateLead } from '@/lib/partnerLead';
+import { LEAD_VOLUMES, type LeadType } from '@/data/partnerTerms';
 
-const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+const TYPE_LABEL: Record<LeadType, string> = { wholesale: 'Опт', dropshipping: 'Дропшипінг' };
 
-const TYPES: Record<string, string> = {
-  wholesale: 'Опт',
-  dropshipping: 'Дропшипінг',
-};
+const escHtml = (v: string) =>
+  v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
-/** Заявка «Стати партнером» (опт / дропшипінг) — летить менеджеру в Telegram */
+/**
+ * Заявка «Стати партнером» (опт / дропшипінг).
+ * Дані перевіряються тією ж валідацією, що й у формі, і йдуть менеджеру
+ * в Telegram (простий текст, без розмітки) та на пошту магазину (з екрануванням HTML).
+ */
 export async function POST(req: Request) {
   if (rateLimited(req, 'partner-lead', 5, 10 * 60 * 1000)) {
     return NextResponse.json({ message: 'Забагато заявок. Спробуйте за кілька хвилин.' }, { status: 429 });
   }
-  const b = await req.json().catch(() => null);
-  if (!b) return NextResponse.json({ message: 'Некоректні дані' }, { status: 400 });
+  if (!(req.headers.get('content-type') || '').includes('application/json')) {
+    return NextResponse.json({ message: 'Некоректний запит' }, { status: 415 });
+  }
+  const text = await req.text();
+  if (text.length > 20_000) return NextResponse.json({ message: 'Занадто великий запит' }, { status: 413 });
 
-  // honeypot від ботів: поле приховане, людина його не заповнює
-  if (str(b.website)) return NextResponse.json({ ok: true });
+  let body: Record<string, unknown>;
+  try {
+    const parsed = JSON.parse(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error();
+    body = parsed;
+  } catch {
+    return NextResponse.json({ message: 'Некоректні дані' }, { status: 400 });
+  }
 
-  const type = TYPES[str(b.type, 20)] ? str(b.type, 20) : 'wholesale';
-  const name = str(b.name, 80);
-  const phone = normalizeUkrainianPhone(str(b.phone, 30));
-  const city = str(b.city, 80);
-  const channel = str(b.channel, 120);
-  const volume = str(b.volume, 60);
-  const comment = str(b.comment, 1000);
+  // пастка для ботів: робимо вигляд, що все добре
+  if (typeof body.website === 'string' && body.website.trim()) return NextResponse.json({ ok: true });
 
-  if (name.length < 2) return NextResponse.json({ message: 'Вкажіть імʼя' }, { status: 400 });
-  if (!phone) return NextResponse.json({ message: 'Вкажіть коректний номер телефону' }, { status: 400 });
+  const type: LeadType = typeof body.type === 'string' && body.type in LEAD_VOLUMES ? (body.type as LeadType) : 'wholesale';
+  const result = validateLead(body, type);
+  if (!result.ok) {
+    return NextResponse.json({ message: 'Перевірте поля форми', errors: result.errors }, { status: 422 });
+  }
+  const d = result.data;
 
-  const lines = [
-    `🤝 Нова заявка: ${TYPES[type]}`,
-    `Імʼя: ${name}`,
-    `Телефон: ${phone}`,
-    city && `Місто: ${city}`,
-    channel && `Де продає: ${channel}`,
-    volume && `Обсяг: ${volume}`,
-    comment && `Коментар: ${comment}`,
-  ].filter(Boolean);
+  const rows: [string, string][] = [
+    ['Імʼя', d.name],
+    ['Телефон', d.phone],
+    ['Місто', d.city],
+    ['Обсяг', d.volume],
+    ['Де продає', d.channel],
+    ['Коментар', d.comment],
+  ].filter(([, v]) => v) as [string, string][];
 
-  await notifyTelegram(lines.join('\n'));
+  const settings = await getStoreSettings().catch(() => null);
+  const to = process.env.PARTNER_LEADS_EMAIL || settings?.email || '';
+
+  const [tg, mail] = await Promise.all([
+    telegramConfigured()
+      ? notifyTelegram([`🤝 Нова заявка: ${TYPE_LABEL[type]}`, ...rows.map(([k, v]) => `${k}: ${v}`)].join('\n')).then(() => true)
+      : Promise.resolve(false),
+    to
+      ? sendEmail(
+          to,
+          `Нова заявка партнера: ${TYPE_LABEL[type]} — ${d.name}`,
+          emailLayout(
+            `Заявка: ${escHtml(TYPE_LABEL[type])}`,
+            `<table style="width:100%;border-collapse:collapse;font-size:15px">${rows
+              .map(
+                ([k, v]) =>
+                  `<tr><td style="padding:8px 12px 8px 0;color:#6e6e73;vertical-align:top;white-space:nowrap">${escHtml(k)}</td><td style="padding:8px 0;white-space:pre-wrap">${escHtml(v)}</td></tr>`
+              )
+              .join('')}</table>`
+          )
+        )
+      : Promise.resolve(false),
+  ]);
+
+  if (!tg && !mail) {
+    console.error('Partner lead was not delivered: Telegram and SMTP are not configured', { type, phone: d.phone });
+    return NextResponse.json(
+      { message: 'Не вдалося надіслати заявку. Зателефонуйте нам або напишіть у Telegram.' },
+      { status: 503 }
+    );
+  }
   return NextResponse.json({ ok: true });
 }

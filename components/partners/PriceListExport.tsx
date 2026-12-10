@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import Dropdown from '@/components/partners/Dropdown';
 import { Copy, FileCode2, FileSpreadsheet, FileText, Check } from 'lucide-react';
 
 type Cat = { slug: string; title: string };
@@ -35,12 +36,13 @@ export default function PriceListExport({ categories }: { categories: Cat[] }) {
   return (
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <select value={category} onChange={(e) => setCategory(e.target.value)} className="field sm:max-w-sm" aria-label="Категорія">
-          <option value="">Увесь каталог</option>
-          {categories.map((c) => (
-            <option key={c.slug} value={c.slug}>{c.title}</option>
-          ))}
-        </select>
+        <Dropdown
+          ariaLabel="Категорія прайсу"
+          value={category}
+          onChange={setCategory}
+          options={[{ value: '', label: 'Увесь каталог' }, ...categories.map((c) => ({ value: c.slug, label: c.title }))]}
+          className="w-full sm:max-w-sm"
+        />
         <label className="flex cursor-pointer items-center gap-2 text-[15px] text-ink-2">
           <input type="checkbox" checked={inStock} onChange={(e) => setInStock(e.target.checked)} className="h-5 w-5 accent-[var(--accent)]" />
           Тільки в наявності

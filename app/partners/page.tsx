@@ -303,7 +303,6 @@ export default async function PartnersPage() {
           <h3 className="mb-6 text-[24px] font-semibold tracking-tight">Заявка на оптову співпрацю</h3>
           <PartnerLeadForm
             type="wholesale"
-            volumes={[`до $${WHOLESALE_MIN_USD}`, ...WHOLESALE_TIERS.map((t) => `від $${t.fromUsd} (${t.name})`)]}
             channelPlaceholder="Магазин, кіоск, Prom, Rozetka, Instagram…"
             submitLabel="Стати партнером"
           />

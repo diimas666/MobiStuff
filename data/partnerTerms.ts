@@ -58,3 +58,11 @@ export const dropPrice = (sitePrice: number) => Math.ceil(sitePrice * (1 + DROP_
 /** Рівень за сумою замовлення в доларах */
 export const tierForUsd = (usd: number) =>
   [...WHOLESALE_TIERS].reverse().find((t) => usd >= t.fromUsd) ?? null;
+
+/** Варіанти поля «Обсяг» у заявках — сервер приймає лише їх */
+export const LEAD_VOLUMES = {
+  wholesale: [`до $${WHOLESALE_MIN_USD}`, ...WHOLESALE_TIERS.map((t) => `від $${t.fromUsd} (${t.name})`)],
+  dropshipping: ['1–5 замовлень на день', '5–20 замовлень на день', 'Понад 20 замовлень на день'],
+} as const;
+
+export type LeadType = keyof typeof LEAD_VOLUMES;
