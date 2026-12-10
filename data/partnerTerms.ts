@@ -50,7 +50,7 @@ export const WHOLESALE_MIN_USD = WHOLESALE_TIERS[0].fromUsd;
 export const PARTNER_USD_RATE_FALLBACK = 42;
 
 /** Наценка за відправку через наш ФОП для дропшиперів, % до ціни сайту */
-export const DROP_SERVICE_PERCENT = 5;
+export const DROP_SERVICE_PERCENT = 15;
 
 /** Дроп-ціна: ціна сайту + сервіс ФОП, округлена до гривні вгору */
 export const dropPrice = (sitePrice: number) => Math.ceil(sitePrice * (1 + DROP_SERVICE_PERCENT / 100));

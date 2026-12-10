@@ -29,6 +29,7 @@ export const metadata: Metadata = {
 };
 
 const examplePrice = 499;
+const exampleSell = 749;
 
 const faq = [
   {
@@ -41,7 +42,7 @@ const faq = [
   },
   {
     q: 'Як я отримаю свої гроші?',
-    a: 'Відправляємо посилку з накладеним платежем на суму, яку ви вказали для клієнта. Після того як клієнт забрав посилку, перераховуємо вашу різницю на картку. Можна працювати й за повною передоплатою від клієнта.',
+    a: 'Спочатку ви оплачуєте нам дроп-ціну товару. Ми відправляємо посилку з накладеним платежем на вашу ціну для клієнта, а після того як клієнт забрав посилку, перераховуємо ці гроші вам на картку. Якщо клієнт заплатив вам наперед, відправляємо без накладеного платежу.',
   },
   {
     q: 'Чиє імʼя бачить покупець?',
@@ -109,11 +110,11 @@ export default function DropshippingPage() {
                 <div className="flex justify-between"><span className="text-ink-2">Ціна на сайті</span><span>{examplePrice} ₴</span></div>
                 <div className="flex justify-between"><span className="text-ink-2">Сервіс ФОП +{DROP_SERVICE_PERCENT}%</span><span>+{exampleDrop - examplePrice} ₴</span></div>
                 <div className="flex justify-between border-t border-line-soft pt-3 font-semibold"><span>Ваша дроп-ціна</span><span>{exampleDrop} ₴</span></div>
-                <div className="flex justify-between"><span className="text-ink-2">Ви продаєте за</span><span>699 ₴</span></div>
+                <div className="flex justify-between"><span className="text-ink-2">Ви продаєте за</span><span>{exampleSell} ₴</span></div>
               </div>
               <div className="mt-6 flex items-center justify-between rounded-2xl bg-ink px-5 py-4 text-white">
                 <span className="text-[14px] text-white/70">Ваш заробіток</span>
-                <span className="text-[28px] font-semibold tracking-tight text-accent-bright">+{699 - exampleDrop} ₴</span>
+                <span className="text-[28px] font-semibold tracking-tight text-accent-bright">+{exampleSell - exampleDrop} ₴</span>
               </div>
             </div>
             <div className="float-y absolute -top-8 -left-3 rounded-2xl bg-accent px-4 py-3 text-white shadow-xl sm:-left-8" style={{ '--fd': '400ms' } as React.CSSProperties}>
@@ -188,8 +189,8 @@ export default function DropshippingPage() {
           items={[
             { title: 'Залиште заявку', text: 'Заповніть форму внизу сторінки. Менеджер підключить вас і пояснить, як передавати замовлення.' },
             { title: 'Розмістіть товари', text: 'Завантажте прайс в Excel, PDF або XML і виставте товари на своєму сайті, маркетплейсі чи в соцмережах.' },
-            { title: 'Передайте замовлення', text: 'Надішліть нам товар, ПІБ і телефон покупця, відділення та свою ціну продажу. ТТН створюємо ми.' },
-            { title: 'Отримайте прибуток', text: 'Відправляємо протягом 1 робочого дня. Після отримання посилки клієнтом перераховуємо вашу різницю на картку.' },
+            { title: 'Передайте й оплатіть замовлення', text: 'Надішліть нам товар, ПІБ і телефон покупця, відділення та свою ціну продажу, оплатіть дроп-ціну. ТТН створюємо ми.' },
+            { title: 'Отримайте прибуток', text: 'Відправляємо протягом 1 робочого дня. Коли клієнт забрав посилку, переказуємо накладений платіж вам на картку.' },
           ]}
         />
       </section>
