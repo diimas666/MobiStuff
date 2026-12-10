@@ -25,7 +25,7 @@ const escHtml = (v: string) =>
  * в Telegram (простий текст, без розмітки) та на пошту магазину (з екрануванням HTML).
  */
 export async function POST(req: Request) {
-  if (rateLimited(req, 'partner-lead', 5, 10 * 60 * 1000)) {
+  if (await rateLimited(req, 'partner-lead', 5, 10 * 60 * 1000)) {
     return NextResponse.json({ message: 'Забагато заявок. Спробуйте за кілька хвилин.' }, { status: 429 });
   }
   if (!(req.headers.get('content-type') || '').includes('application/json')) {
