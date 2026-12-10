@@ -1,4 +1,5 @@
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHmac, createHash, timingSafeEqual } from 'crypto';
+import { consumeOnce, keyLimited, clientIp } from '@/lib/rateLimit';
 
 /**
  * Авторизація адмінки: пароль = ADMIN_SECRET (лише на сервері).
@@ -75,9 +76,8 @@ export function sessionCookie(value: string, maxAge: number) {
  * тож без секрету підробити посилання неможливо.
  */
 export const LINK_SESSION_TTL = 60 * 60 * 24 * 90; // довірений компʼютер: 90 днів
-const usedLinks = new Map<string, number>();
 
-export function verifyLoginLink(token: string | null): boolean {
+export async function verifyLoginLink(token: string | null): Promise<boolean> {
   if (!token || !secret()) return false;
   const [payload, sig] = token.split('.');
   if (!payload?.startsWith('link-') || !sig) return false;
@@ -85,26 +85,12 @@ export function verifyLoginLink(token: string | null): boolean {
   const exp = Number(payload.slice(5));
   const now = Date.now() / 1000;
   if (!Number.isFinite(exp) || exp < now || exp > now + 15 * 60) return false;
-  for (const [k, e] of usedLinks) if (e < now) usedLinks.delete(k);
-  if (usedLinks.has(token)) return false;
-  usedLinks.set(token, exp);
-  return true;
+  // Одноразовість зберігаємо в базі: посилання не спрацює вдруге на жодному сервері
+  const id = createHash('sha256').update(token).digest('base64url');
+  return consumeOnce(`admin-link:${id}`, new Date(exp * 1000));
 }
 
-/* Простий ліміт спроб входу (на інстанс): 8 спроб / 15 хв з одного IP */
-const attempts = new Map<string, { count: number; until: number }>();
-
-export function loginRateLimited(req: Request): boolean {
-  const ip =
-    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    req.headers.get('x-real-ip') ||
-    'unknown';
-  const now = Date.now();
-  const entry = attempts.get(ip);
-  if (!entry || entry.until < now) {
-    attempts.set(ip, { count: 1, until: now + 15 * 60 * 1000 });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > 8;
+/* Ліміт спроб входу: 8 спроб / 15 хв з одного IP (спільний для всіх серверів, у MongoDB) */
+export function loginRateLimited(req: Request): Promise<boolean> {
+  return keyLimited(`admin-login:${clientIp(req)}`, 8, 15 * 60 * 1000);
 }

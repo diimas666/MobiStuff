@@ -37,7 +37,7 @@ export async function awardCashback(orderId: string) {
   const order = await Order.findOneAndUpdate(
     { orderId, cashbackAwarded: { $ne: true } },
     { $set: { cashbackAwarded: true } },
-    { new: true, strict: false }
+    { returnDocument: 'after', strict: false }
   ).lean<{ phone: string; total: number }>();
   if (!order) return 0;
   const points = Math.floor((order.total * pct) / 100);
@@ -56,7 +56,7 @@ export async function refundPoints(orderId: string) {
   const order = await Order.findOneAndUpdate(
     { orderId, pointsUsed: { $gt: 0 }, pointsRefunded: { $ne: true } },
     { $set: { pointsRefunded: true } },
-    { new: true, strict: false }
+    { returnDocument: 'after', strict: false }
   ).lean<{ phone: string; pointsUsed: number }>();
   if (!order) return 0;
   await Loyalty.updateOne(

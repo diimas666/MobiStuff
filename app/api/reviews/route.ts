@@ -23,7 +23,7 @@ export async function GET(req: Request) {
  * З ключем замовлення — «Підтверджена покупка». Публікується після перевірки менеджером.
  */
 export async function POST(req: Request) {
-  if (rateLimited(req, 'review', 8, 60 * 60 * 1000)) return NextResponse.json({ error: 'Забагато відгуків. Спробуйте пізніше' }, { status: 429 });
+  if (await rateLimited(req, 'review', 8, 60 * 60 * 1000)) return NextResponse.json({ error: 'Забагато відгуків. Спробуйте пізніше' }, { status: 429 });
   const b = await req.json().catch(() => null);
   const handle = str(b?.handle, 200);
   const rating = Math.round(Number(b?.rating));

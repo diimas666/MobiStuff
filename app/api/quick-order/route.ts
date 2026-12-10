@@ -15,7 +15,7 @@ const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0
  * Ціна — з бази; сповіщення в Telegram з позначкою «передзвонити».
  */
 export async function POST(req: Request) {
-  if (rateLimited(req, 'quick-order', 5, 10 * 60 * 1000)) {
+  if (await rateLimited(req, 'quick-order', 5, 10 * 60 * 1000)) {
     return NextResponse.json({ message: 'Забагато спроб. Спробуйте за кілька хвилин або зателефонуйте нам.' }, { status: 429 });
   }
   const b = await req.json().catch(() => null);

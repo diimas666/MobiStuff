@@ -5,7 +5,7 @@ import { rateLimited } from '@/lib/rateLimit';
 /** Перевірка промокоду з кошика (сайт і застосунок) */
 export async function POST(req: Request) {
   // Захист від перебору кодів
-  if (rateLimited(req, 'promo', 20, 10 * 60 * 1000)) {
+  if (await rateLimited(req, 'promo', 20, 10 * 60 * 1000)) {
     return NextResponse.json({ error: 'Забагато спроб. Спробуйте за кілька хвилин.' }, { status: 429 });
   }
   const body = await req.json().catch(() => null);

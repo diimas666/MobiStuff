@@ -14,7 +14,7 @@ import { rateLimited } from '@/lib/rateLimit';
 export async function POST(req: NextRequest) {
   try {
     // Захист від фейкових замовлень: не більше 10 за 10 хвилин з одного IP
-    if (rateLimited(req, 'checkout', 10, 10 * 60 * 1000)) {
+    if (await rateLimited(req, 'checkout', 10, 10 * 60 * 1000)) {
       return NextResponse.json(
         { message: 'Забагато спроб. Спробуйте через кілька хвилин або зателефонуйте нам.' },
         { status: 429 }

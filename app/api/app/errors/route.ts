@@ -8,7 +8,7 @@ const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max
 
 /** Звіт про помилку застосунку; про нову помилку — повідомлення в Telegram */
 export async function POST(req: Request) {
-  if (rateLimited(req, 'app-errors', 20, 10 * 60 * 1000)) return NextResponse.json({ ok: true });
+  if (await rateLimited(req, 'app-errors', 20, 10 * 60 * 1000)) return NextResponse.json({ ok: true });
   const b = await req.json().catch(() => null);
   const message = str(b?.message, 500) || 'Unknown error';
   const stack = str(b?.stack, 3000);
@@ -22,7 +22,7 @@ export async function POST(req: Request) {
       $set: { message, stack, screen: str(b?.screen, 80), appVersion: str(b?.appVersion, 20), platform: str(b?.platform, 20), fatal: Boolean(b?.fatal), lastAt: new Date() },
       $inc: { count: 1 },
     },
-    { upsert: true, new: false }
+    { upsert: true, returnDocument: 'before' }
   );
 
   const token = process.env.TELEGRAM_BOT_TOKEN;

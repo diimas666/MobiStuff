@@ -5,7 +5,7 @@ import dbConnect from '@/lib/dbConnect';
 import CartDraft from '@/app/api/models/CartDraft';
 import Product from '@/app/api/models/Product';
 import { normalizeUkrainianPhone } from '@/lib/phoneUtils';
-import { rateLimited } from '@/lib/rateLimit';
+import { memoryRateLimited } from '@/lib/rateLimit';
 
 const str = (v: unknown, max = 120) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -14,7 +14,7 @@ const str = (v: unknown, max = 120) => (typeof v === 'string' ? v.trim().slice(0
  * Якщо не дооформить — нагадаємо. Ціни і назви беремо з бази.
  */
 export async function POST(req: Request) {
-  if (rateLimited(req, 'cart-draft', 30, 10 * 60 * 1000)) return NextResponse.json({ ok: false }, { status: 429 });
+  if (memoryRateLimited(req, 'cart-draft', 30, 10 * 60 * 1000)) return NextResponse.json({ ok: false }, { status: 429 });
   const b = await req.json().catch(() => null);
   const phone = normalizeUkrainianPhone(str(b?.phone, 30)) || undefined;
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(b?.email)) ? str(b?.email) : undefined;

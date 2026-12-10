@@ -13,7 +13,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   if (!isValidObjectId(id)) return NextResponse.json({ error: 'Не знайдено' }, { status: 404 });
   const b = await req.json().catch(() => null);
   await dbConnect();
-  const item = await PromoCode.findByIdAndUpdate(id, { $set: { active: Boolean(b?.active) } }, { new: true }).lean();
+  const item = await PromoCode.findByIdAndUpdate(id, { $set: { active: Boolean(b?.active) } }, { returnDocument: 'after' }).lean();
   return item ? NextResponse.json({ item }) : NextResponse.json({ error: 'Не знайдено' }, { status: 404 });
 }
 

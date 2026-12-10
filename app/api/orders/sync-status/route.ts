@@ -12,7 +12,7 @@ type SyncItem = {
 
 export async function POST(req: NextRequest) {
   // Захист від перебору пар «номер замовлення + телефон»
-  if (rateLimited(req, 'orders-sync-status', 30, 10 * 60 * 1000)) {
+  if (await rateLimited(req, 'orders-sync-status', 30, 10 * 60 * 1000)) {
     return NextResponse.json({ error: 'Забагато запитів' }, { status: 429 });
   }
   try {

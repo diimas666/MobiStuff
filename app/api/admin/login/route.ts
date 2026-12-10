@@ -14,7 +14,7 @@ import {
 export async function GET(req: Request) {
   const link = new URL(req.url).searchParams.get('link');
   if (link !== null) {
-    if (loginRateLimited(req) || !verifyLoginLink(link)) {
+    if ((await loginRateLimited(req)) || !(await verifyLoginLink(link))) {
       return NextResponse.redirect(new URL('/admin?link=expired', req.url));
     }
     const res = NextResponse.redirect(new URL('/admin/orders', req.url));
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'ADMIN_SECRET не налаштовано на сервері' }, { status: 500 });
   }
 
-  if (loginRateLimited(req)) {
+  if (await loginRateLimited(req)) {
     return NextResponse.json({ error: 'Забагато спроб. Спробуйте через 15 хвилин.' }, { status: 429 });
   }
 
