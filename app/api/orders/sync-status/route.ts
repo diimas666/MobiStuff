@@ -3,6 +3,7 @@ import dbConnect from '@/lib/dbConnect';
 import Order from '../../models/Order';
 import { normalizeOrderStatus } from '@/lib/orderStatus';
 import { normalizeUkrainianPhone } from '@/lib/phoneUtils';
+import { rateLimited } from '@/lib/rateLimit';
 
 type SyncItem = {
   orderId?: string;
@@ -10,6 +11,10 @@ type SyncItem = {
 };
 
 export async function POST(req: NextRequest) {
+  // Захист від перебору пар «номер замовлення + телефон»
+  if (rateLimited(req, 'orders-sync-status', 30, 10 * 60 * 1000)) {
+    return NextResponse.json({ error: 'Забагато запитів' }, { status: 429 });
+  }
   try {
     const body = await req.json().catch(() => null);
     // Лише статус за парою «номер замовлення + телефон»; не більше 50 за запит
