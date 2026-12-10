@@ -37,6 +37,8 @@ const INFO_LINKS = [
   { href: '/returns', label: 'Обмін і повернення' },
   { href: '/contacts', label: 'Контакти' },
   { href: '/about', label: 'Про магазин' },
+  { href: '/partners', label: 'Оптовим партнерам' },
+  { href: '/dropshipping', label: 'Дропшипінг' },
 ];
 
 const plural = (n: number) => {

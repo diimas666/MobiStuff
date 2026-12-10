@@ -596,3 +596,48 @@ body {
 @keyframes sheet-right { from { transform: translateX(100%); } to { transform: none; } }
 .sheet-right { animation: sheet-right .38s cubic-bezier(.22,1,.36,1) both; }
 @media (prefers-reduced-motion: reduce) { .sheet-right { animation-duration: 1ms; } }
+
+/* ───────── Партнерські сторінки: повзунки калькуляторів ───────── */
+.range-partner {
+  -webkit-appearance: none;
+  appearance: none;
+  outline-offset: 6px;
+}
+.range-partner::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25), 0 0 0 1px rgb(0 0 0 / 0.06);
+  cursor: grab;
+  transition: transform 0.2s var(--ease-out);
+}
+.range-partner:active::-webkit-slider-thumb {
+  cursor: grabbing;
+  transform: scale(1.12);
+}
+.range-partner::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 9999px;
+  background: #fff;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.25), 0 0 0 1px rgb(0 0 0 / 0.06);
+  cursor: grab;
+}
+
+/* Світіння для темних блоків партнерських сторінок */
+.partner-glow {
+  background:
+    radial-gradient(60% 80% at 85% 10%, rgb(48 209 88 / 0.35), transparent 60%),
+    radial-gradient(50% 70% at 0% 100%, rgb(19 138 71 / 0.45), transparent 60%),
+    radial-gradient(40% 60% at 55% 55%, rgb(10 132 255 / 0.18), transparent 70%),
+    #0b0d0c;
+}
+@media print {
+  header, footer, nav, .print\:hidden { display: none !important; }
+  main { margin-top: 0 !important; padding-top: 0 !important; }
+  body { background: #fff !important; }
+}

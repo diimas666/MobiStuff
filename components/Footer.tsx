@@ -31,6 +31,8 @@ const columns = [
     title: 'MobiStuff',
     links: [
       { href: '/about', label: 'Про нас' },
+      { href: '/partners', label: 'Оптовим партнерам' },
+      { href: '/dropshipping', label: 'Дропшипінг' },
       { href: '/contacts', label: 'Контакти' },
       { href: '/privacy', label: 'Політика конфіденційності' },
     ],
