@@ -253,7 +253,6 @@ export default function DropshippingPage() {
           <h3 className="mb-6 text-[24px] font-semibold tracking-tight">Заявка на дропшипінг</h3>
           <PartnerLeadForm
             type="dropshipping"
-            volumes={['1–5 замовлень на день', '5–20 замовлень на день', 'Понад 20 замовлень на день']}
             channelPlaceholder="Instagram, Prom, Rozetka, власний сайт…"
             submitLabel="Почати продавати"
           />
