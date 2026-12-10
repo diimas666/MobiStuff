@@ -18,22 +18,44 @@ function secret(): string {
   return createHmac('sha256', 'mobistuff-order-access').update(admin).digest('hex');
 }
 
-const VERSION = 'v1';
+/** Новий ключ діє 180 днів: після цього історію відкриває лише новий код з SMS */
+export const ORDER_ACCESS_TTL_DAYS = 180;
+/**
+ * Старі безстрокові ключі (v1), видані до появи терміну дії, приймаємо до цієї дати,
+ * щоб користувачі застосунку не втратили історію одразу після оновлення сервера.
+ */
+const LEGACY_V1_UNTIL = Date.parse('2027-06-01T00:00:00Z');
 
-export function createOrderAccessToken(normalizedPhone: string): string | null {
+const safeEq = (a: string, b: string) => {
+  const ab = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return ab.length === bb.length && timingSafeEqual(ab, bb);
+};
+
+export function createOrderAccessToken(normalizedPhone: string, ttlDays = ORDER_ACCESS_TTL_DAYS): string | null {
   const key = secret();
   if (!key || !normalizedPhone) return null;
-  const sig = createHmac('sha256', key).update(`orders:${normalizedPhone}`).digest('base64url');
-  return `${VERSION}.${sig}`;
+  const exp = Math.floor(Date.now() / 1000) + ttlDays * 24 * 60 * 60;
+  const sig = createHmac('sha256', key).update(`orders:${normalizedPhone}:${exp}`).digest('base64url');
+  return `v2.${exp}.${sig}`;
 }
 
 export function verifyOrderAccessToken(normalizedPhone: string, token: unknown): boolean {
   if (typeof token !== 'string' || token.length > 200) return false;
-  const expected = createOrderAccessToken(normalizedPhone);
-  if (!expected) return false;
-  const a = Buffer.from(token);
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
+  const key = secret();
+  if (!key || !normalizedPhone) return false;
+  const parts = token.split('.');
+  if (parts[0] === 'v2' && parts.length === 3) {
+    const exp = Number(parts[1]);
+    if (!Number.isInteger(exp) || exp * 1000 < Date.now()) return false;
+    const expected = createHmac('sha256', key).update(`orders:${normalizedPhone}:${exp}`).digest('base64url');
+    return safeEq(parts[2], expected);
+  }
+  if (parts[0] === 'v1' && parts.length === 2 && Date.now() < LEGACY_V1_UNTIL) {
+    const expected = createHmac('sha256', key).update(`orders:${normalizedPhone}`).digest('base64url');
+    return safeEq(parts[1], expected);
+  }
+  return false;
 }
 
 /** Хеш одноразового коду (сам код ніде не зберігається) */

@@ -6,7 +6,7 @@ import { verifyOtp } from '@/lib/otp';
 
 /** Перевірка коду → ключ доступу до історії замовлень цього номера (застосунок) */
 export async function POST(req: Request) {
-  if (rateLimited(req, 'otp-verify', 20, 15 * 60 * 1000)) {
+  if (await rateLimited(req, 'otp-verify', 20, 15 * 60 * 1000)) {
     return NextResponse.json({ error: 'Забагато спроб. Спробуйте пізніше.' }, { status: 429 });
   }
   const body = await req.json().catch(() => null);

@@ -6,7 +6,7 @@ import { createCustomerSession, customerCookie } from '@/lib/customerSession';
 
 /** Вхід у кабінет: телефон + код з SMS (код запитується через /api/orders/otp/request) */
 export async function POST(req: Request) {
-  if (rateLimited(req, 'account-login', 20, 15 * 60 * 1000)) return NextResponse.json({ error: 'Забагато спроб. Спробуйте пізніше.' }, { status: 429 });
+  if (await rateLimited(req, 'account-login', 20, 15 * 60 * 1000)) return NextResponse.json({ error: 'Забагато спроб. Спробуйте пізніше.' }, { status: 429 });
   const b = await req.json().catch(() => null);
   const phone = normalizeUkrainianPhone(typeof b?.phone === 'string' ? b.phone : '');
   const code = typeof b?.code === 'string' ? b.code.replace(/\D/g, '') : '';

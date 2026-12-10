@@ -50,7 +50,7 @@ export async function POST(req: Request) {
   const r = await Loyalty.findOneAndUpdate(
     filter,
     { $inc: { balance: delta }, $push: { history: { delta, reason: `${reason} (адмін)`, at: new Date() } } },
-    { upsert: delta > 0, new: true }
+    { upsert: delta > 0, returnDocument: 'after' }
   ).lean<{ balance: number }>();
   if (!r) return NextResponse.json({ error: 'Недостатньо балів' }, { status: 400 });
   return NextResponse.json({ balance: r.balance });

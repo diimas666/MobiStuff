@@ -30,7 +30,7 @@ export async function PATCH(req: NextRequest) {
     const order = await Order.findByIdAndUpdate(
       id,
       { $set: { status } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!order) {

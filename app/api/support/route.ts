@@ -10,7 +10,7 @@ import { rateLimited } from '@/lib/rateLimit';
 export async function POST(req: NextRequest) {
   try {
     // Захист від спаму: не більше 5 звернень за 10 хвилин з одного IP
-    if (rateLimited(req, 'support', 5, 10 * 60 * 1000)) {
+    if (await rateLimited(req, 'support', 5, 10 * 60 * 1000)) {
       return NextResponse.json(
         { success: false, error: 'Забагато звернень. Спробуйте через кілька хвилин.' },
         { status: 429 },

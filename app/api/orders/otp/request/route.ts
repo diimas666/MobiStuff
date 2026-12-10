@@ -20,14 +20,14 @@ export async function POST(req: Request) {
   if (!process.env.TURBOSMS_TOKEN) {
     return NextResponse.json({ error: 'Вхід за кодом тимчасово недоступний' }, { status: 503 });
   }
-  if (rateLimited(req, 'otp-req', 5, 15 * 60 * 1000)) {
+  if (await rateLimited(req, 'otp-req', 5, 15 * 60 * 1000)) {
     return NextResponse.json({ error: 'Забагато спроб. Спробуйте через 15 хвилин.' }, { status: 429 });
   }
 
   const body = await req.json().catch(() => null);
   const phone = normalizeUkrainianPhone(typeof body?.phone === 'string' ? body.phone : '');
   if (!phone) return NextResponse.json({ error: 'Невірний номер телефону' }, { status: 400 });
-  if (keyLimited(`otp-phone:${phone}`, 3, 15 * 60 * 1000)) {
+  if (await keyLimited(`otp-phone:${phone}`, 3, 15 * 60 * 1000)) {
     return NextResponse.json({ error: 'Код уже надіслано. Новий можна отримати через 15 хвилин.' }, { status: 429 });
   }
 

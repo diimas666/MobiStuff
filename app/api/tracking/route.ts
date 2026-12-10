@@ -4,7 +4,7 @@ import { rateLimited } from '@/lib/rateLimit';
 
 /** Відстеження посилки: ?ttn=20450012345678 [&phone=0991234567] */
 export async function GET(req: Request) {
-  if (rateLimited(req, 'tracking', 30, 10 * 60 * 1000)) return NextResponse.json({ error: 'Забагато запитів. Спробуйте за кілька хвилин.' }, { status: 429 });
+  if (await rateLimited(req, 'tracking', 30, 10 * 60 * 1000)) return NextResponse.json({ error: 'Забагато запитів. Спробуйте за кілька хвилин.' }, { status: 429 });
   const url = new URL(req.url);
   const ttn = (url.searchParams.get('ttn') || '').replace(/\D/g, '');
   const phone = (url.searchParams.get('phone') || '').replace(/\D/g, '').slice(-12);

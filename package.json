@@ -32,8 +32,8 @@
     "csv-parser": "^3.2.0",
     "dotenv": "^17.2.1",
     "lucide-react": "^0.515.0",
-    "mongodb": "^6.17.0",
-    "mongoose": "^8.24.10",
+    "mongodb": "^7.10.0",
+    "mongoose": "^9.13.4",
     "multer": "^2.4.1",
     "next": "^16.4.6",
     "nodemailer": "^10.6.0",
@@ -41,6 +41,7 @@
     "react-dom": "19.2.3",
     "react-slick": "^0.30.3",
     "react-toastify": "^11.0.5",
+    "sanitize-html": "^2.18.2",
     "server-only": "^0.0.1",
     "sharp": "^0.35.5",
     "slick-carousel": "^1.8.1",
@@ -75,7 +76,8 @@
     "@react-native-community/cli-clean": "20.2.0",
     "@react-native-community/cli-server-api": "20.2.0",
     "@react-native-community/cli-types": "20.2.0",
-    "@react-native-community/cli-config-apple": "20.2.0"
+    "@react-native-community/cli-config-apple": "20.2.0",
+    "cross-spawn": "^7.1.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -83,6 +85,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/react-slick": "^0.23.13",
+    "@types/sanitize-html": "^2.16.2",
     "dotenv-cli": "^9.0.0",
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",

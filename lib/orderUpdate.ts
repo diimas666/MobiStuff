@@ -84,7 +84,7 @@ export async function applyOrderUpdate(order: Record<string, any>, body: Record<
   if (Object.keys($unset).length) update.$unset = $unset;
   if (history.length) update.$push = { history: { $each: history.map((text) => ({ text, at: new Date() })) } };
   const saved = Object.keys(update).length
-    ? await Order.findByIdAndUpdate(id, update, { new: true, strict: false }).lean()
+    ? await Order.findByIdAndUpdate(id, update, { returnDocument: 'after', strict: false }).lean()
     : order;
   return { saved, notified };
 }

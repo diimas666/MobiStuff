@@ -48,7 +48,7 @@ export default async function BrandPage({
 }) {
   const { handle } = await params;
   const resolvedSearchParams = await searchParams;
-  const page = parseInt(resolvedSearchParams?.page ?? '1', 10);
+  const page = Math.min(Math.max(parseInt(resolvedSearchParams?.page ?? '1', 10) || 1, 1), 500);
   const perPage = 20;
 
   const brand = brands.find(

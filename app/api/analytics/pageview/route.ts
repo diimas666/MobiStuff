@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/dbConnect';
 import DailyStat from '@/app/api/models/DailyStat';
-import { rateLimited } from '@/lib/rateLimit';
+import { memoryRateLimited } from '@/lib/rateLimit';
 
 export async function POST(req: Request) {
   // Не даємо накручувати лічильник переглядів
-  if (rateLimited(req, 'pageview', 120, 60 * 1000)) {
+  if (memoryRateLimited(req, 'pageview', 120, 60 * 1000)) {
     return NextResponse.json({ ok: true });
   }
   try {
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     await DailyStat.findOneAndUpdate(
       { date },
       { $inc: { pageViews: 1 } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     return NextResponse.json({ ok: true });

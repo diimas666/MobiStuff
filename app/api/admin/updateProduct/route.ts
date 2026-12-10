@@ -89,7 +89,7 @@ export async function PATCH(req: Request) {
     }
 
     const updated = await Product.findByIdAndUpdate(id, updateQuery, {
-      new: true,
+      returnDocument: 'after',
     }).select('+mmaKey +priceManuallyEdited');
 
     revalidateStore();

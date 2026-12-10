@@ -52,7 +52,7 @@ export async function PUT(req: Request, { params }: Ctx) {
     const update: Record<string, unknown> = { $set: set };
     if (changed.length) update.$addToSet = { manualFields: { $each: changed } };
     if (Object.keys(unset).length) update.$unset = unset;
-    const product = await Product.findByIdAndUpdate(id, update, { new: true }).select(ADMIN_FIELDS).lean();
+    const product = await Product.findByIdAndUpdate(id, update, { returnDocument: 'after' }).select(ADMIN_FIELDS).lean();
     revalidateStore();
     return NextResponse.json({ product });
   } catch (error) {

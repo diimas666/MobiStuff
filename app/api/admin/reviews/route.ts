@@ -23,7 +23,7 @@ export async function PATCH(req: Request) {
   if (['approved', 'rejected', 'pending'].includes(b.status)) $set.status = b.status;
   if (typeof b.reply === 'string') $set.reply = b.reply.trim().slice(0, 1000);
   await dbConnect();
-  const r = await Review.findByIdAndUpdate(b.id, { $set }, { new: true }).lean<{ handle: string }>();
+  const r = await Review.findByIdAndUpdate(b.id, { $set }, { returnDocument: 'after' }).lean<{ handle: string }>();
   if (!r) return NextResponse.json({ error: 'Відгук не знайдено' }, { status: 404 });
   revalidateTag(`reviews:${r.handle}`, { expire: 0 });
   return NextResponse.json({ review: r });

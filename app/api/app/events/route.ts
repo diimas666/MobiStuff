@@ -1,13 +1,13 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/dbConnect';
 import AppStat from '@/app/api/models/AppStat';
-import { rateLimited } from '@/lib/rateLimit';
+import { memoryRateLimited } from '@/lib/rateLimit';
 
 const ALLOWED = new Set(['app_open', 'view_product', 'add_to_cart', 'begin_checkout', 'purchase', 'search', 'push_open', 'partner_view', 'partner_lead_wholesale', 'partner_lead_drop']);
 
 /** Події застосунку пакетом: [{ name, value? }] — лише лічильники, без даних покупця */
 export async function POST(req: Request) {
-  if (rateLimited(req, 'app-events', 120, 60 * 1000)) return NextResponse.json({ ok: true });
+  if (memoryRateLimited(req, 'app-events', 120, 60 * 1000)) return NextResponse.json({ ok: true });
   const b = await req.json().catch(() => null);
   const events: { name?: unknown; value?: unknown }[] = Array.isArray(b?.events) ? b.events.slice(0, 50) : [];
   const date = new Date().toISOString().slice(0, 10);

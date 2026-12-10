@@ -88,18 +88,39 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        // Власний ключ для релізу. Дані — у ~/.gradle/gradle.properties (НЕ в репозиторії):
+        //   MOBISTUFF_UPLOAD_STORE_FILE=/шлях/до/mobistuff-upload.keystore
+        //   MOBISTUFF_UPLOAD_STORE_PASSWORD=...
+        //   MOBISTUFF_UPLOAD_KEY_ALIAS=mobistuff-upload
+        //   MOBISTUFF_UPLOAD_KEY_PASSWORD=...
+        if (project.hasProperty('MOBISTUFF_UPLOAD_STORE_FILE')) {
+            release {
+                storeFile file(MOBISTUFF_UPLOAD_STORE_FILE)
+                storePassword MOBISTUFF_UPLOAD_STORE_PASSWORD
+                keyAlias MOBISTUFF_UPLOAD_KEY_ALIAS
+                keyPassword MOBISTUFF_UPLOAD_KEY_PASSWORD
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            // Реліз ніколи не підписується публічним debug-ключем: без власного ключа збірка зупиниться
+            if (project.hasProperty('MOBISTUFF_UPLOAD_STORE_FILE')) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
         }
+    }
+}
+
+gradle.taskGraph.whenReady { graph ->
+    def releaseTask = graph.allTasks.any { it.name.toLowerCase().contains('release') && (it.name.startsWith('assemble') || it.name.startsWith('bundle') || it.name.startsWith('package')) }
+    if (releaseTask && !project.hasProperty('MOBISTUFF_UPLOAD_STORE_FILE')) {
+        throw new GradleException('Release-збірка потребує власного ключа: додайте MOBISTUFF_UPLOAD_* у ~/.gradle/gradle.properties (див. apps/mobile/README.md)')
     }
 }
 

@@ -10,7 +10,7 @@ import { rateLimited } from '@/lib/rateLimit';
  * так ніхто не підпишеться на сповіщення про чужі замовлення.
  */
 export async function POST(req: Request) {
-  if (rateLimited(req, 'push-register', 30, 10 * 60 * 1000)) return NextResponse.json({ ok: false }, { status: 429 });
+  if (await rateLimited(req, 'push-register', 30, 10 * 60 * 1000)) return NextResponse.json({ ok: false }, { status: 429 });
   const b = await req.json().catch(() => null);
   const token = typeof b?.token === 'string' ? b.token.trim() : '';
   if (!/^[a-f0-9]{64,200}$/i.test(token)) return NextResponse.json({ error: 'Невірний токен' }, { status: 400 });

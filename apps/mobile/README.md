@@ -95,3 +95,23 @@ To learn more about React Native, take a look at the following resources:
 - [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
 - [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
 - [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+
+## Android: підпис релізу
+
+Release-збірка підписується лише власним ключем (debug-ключ має публічний пароль `android`, ним підписувати реліз не можна). Один раз на своєму компʼютері:
+
+```sh
+keytool -genkeypair -v -storetype PKCS12 -keyalg RSA -keysize 4096 -validity 10000 \
+  -keystore ~/keys/mobistuff-upload.keystore -alias mobistuff-upload
+```
+
+Потім додайте в `~/.gradle/gradle.properties` (не в репозиторій):
+
+```
+MOBISTUFF_UPLOAD_STORE_FILE=/Users/<you>/keys/mobistuff-upload.keystore
+MOBISTUFF_UPLOAD_STORE_PASSWORD=<пароль>
+MOBISTUFF_UPLOAD_KEY_ALIAS=mobistuff-upload
+MOBISTUFF_UPLOAD_KEY_PASSWORD=<пароль>
+```
+
+Збережіть keystore і паролі в менеджері паролів: без них оновити застосунок у Google Play не вийде. Без цих налаштувань `assembleRelease` / `bundleRelease` зупиняються з поясненням.

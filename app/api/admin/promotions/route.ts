@@ -67,7 +67,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: 'id is required' }, { status: 400 });
     }
 
-    const updated = await Promotion.findByIdAndUpdate(id, patch, { new: true }).lean();
+    const updated = await Promotion.findByIdAndUpdate(id, patch, { returnDocument: 'after' }).lean();
     if (!updated) {
       return NextResponse.json({ error: 'Promotion not found' }, { status: 404 });
     }
