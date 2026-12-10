@@ -92,7 +92,7 @@ export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
   const format = sp.get('format') === 'xml' ? 'xml' : 'csv';
   // XML-фід регулярно забирають маркетплейси з одних і тих самих IP — для нього ліміт значно вищий
-  if (rateLimited(req, `price-list-${format}`, format === 'xml' ? 600 : 30, 10 * 60 * 1000)) {
+  if (await rateLimited(req, `price-list-${format}`, format === 'xml' ? 600 : 30, 10 * 60 * 1000)) {
     return new Response('Забагато запитів. Спробуйте пізніше.', { status: 429 });
   }
   // наценка дропшипера для ціни у фіді, % від дроп-ціни
