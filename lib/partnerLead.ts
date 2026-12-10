@@ -121,7 +121,9 @@ export function formatPhoneInput(value: string): string {
   let d = all;
   if (d.startsWith('380')) d = d.slice(3);
   else if (d.startsWith('80')) d = d.slice(2);
-  else if (d.startsWith('0')) d = d.slice(1);
+  // після автопрефікса «+380 » людина могла ввести 0XX… або вставити повний +380…
+  if (d.startsWith('380') && d.length > 9) d = d.slice(3);
+  if (d.startsWith('0')) d = d.slice(1);
   d = d.slice(0, 9);
   if (!d) return all;
   let out = `+380 (${d.slice(0, 2)}`;

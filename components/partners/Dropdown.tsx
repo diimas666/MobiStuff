@@ -96,9 +96,11 @@ export default function Dropdown({ value, onChange, options, placeholder = 'Об
       case 'Escape':
         e.preventDefault();
         setOpen(false);
+        onBlur?.();
         break;
       case 'Tab':
         setOpen(false);
+        onBlur?.();
         break;
       default:
         if (e.key.length === 1) {

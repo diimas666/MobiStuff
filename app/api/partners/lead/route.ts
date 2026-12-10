@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { notifyTelegram, telegramConfigured } from '@/lib/telegram';
+import { notifyTelegram } from '@/lib/telegram';
 import { sendEmail, emailLayout } from '@/lib/customerNotify';
 import { getStoreSettings } from '@/lib/storeSettings';
 import { rateLimited } from '@/lib/rateLimit';
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   // пастка для ботів: робимо вигляд, що все добре
   if (typeof body.website === 'string' && body.website.trim()) return NextResponse.json({ ok: true });
 
-  const type: LeadType = typeof body.type === 'string' && body.type in LEAD_VOLUMES ? (body.type as LeadType) : 'wholesale';
+  const type: LeadType = typeof body.type === 'string' && Object.hasOwn(LEAD_VOLUMES, body.type) ? (body.type as LeadType) : 'wholesale';
   const result = validateLead(body, type);
   if (!result.ok) {
     return NextResponse.json({ message: 'Перевірте поля форми', errors: result.errors }, { status: 422 });
@@ -58,9 +58,7 @@ export async function POST(req: Request) {
   const to = process.env.PARTNER_LEADS_EMAIL || settings?.email || '';
 
   const [tg, mail] = await Promise.all([
-    telegramConfigured()
-      ? notifyTelegram([`🤝 Нова заявка: ${TYPE_LABEL[type]}`, ...rows.map(([k, v]) => `${k}: ${v}`)].join('\n')).then(() => true)
-      : Promise.resolve(false),
+    notifyTelegram([`🤝 Нова заявка: ${TYPE_LABEL[type]}`, ...rows.map(([k, v]) => `${k}: ${v}`)].join('\n')),
     to
       ? sendEmail(
           to,

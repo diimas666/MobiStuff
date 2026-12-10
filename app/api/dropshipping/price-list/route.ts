@@ -7,11 +7,13 @@ import { rateLimited } from '@/lib/rateLimit';
 /**
  * Вивантаження прайсу для дропшиперів:
  *   ?format=csv  — Excel (CSV з BOM і «;», відкривається в Excel / Google Таблицях)
- *   ?format=xml  — YML для Prom.ua, Rozetka, Хорошоп, OpenCart
+ *   ?format=xml  — YML для Prom.ua, Rozetka, Хорошоп, OpenCart; <price> = дроп-ціна + ?markup=N% (за замовчуванням 20%)
  *   ?category=<slug>  ?inStock=1
  * PDF — сторінка /dropshipping/price-list (друк → «Зберегти як PDF»).
  */
 export const revalidate = 3600;
+
+const DEFAULT_FEED_MARKUP = 20;
 
 const esc = (v: unknown) =>
   String(v ?? '')
@@ -22,8 +24,15 @@ const esc = (v: unknown) =>
      
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 
+/** Текст для CDATA: без керівних символів і без «]]>» */
+const cdata = (v: string) =>
+   
+  v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/]]>/g, ']]]]><![CDATA[>');
+
 const csvCell = (v: unknown) => {
-  const s = String(v ?? '').replace(/\r?\n/g, ' ');
+  let s = String(v ?? '').replace(/\r?\n/g, ' ');
+  // захист від формул у Excel / Google Таблицях
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[";]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
@@ -38,7 +47,7 @@ function toCsv(rows: PriceListRow[]) {
   return '﻿' + [head.join(';'), ...lines].join('\r\n');
 }
 
-function toYml(rows: PriceListRow[]) {
+function toYml(rows: PriceListRow[], markup: number) {
   const usedCats = new Set(rows.map((r) => r.categorySlug));
   const cats = catalogCategory.filter((c) => usedCats.has(c.slug));
   const catId = new Map(cats.map((c, i) => [c.slug, i + 1]));
@@ -49,14 +58,14 @@ function toYml(rows: PriceListRow[]) {
     .map(
       (r) => `      <offer id="${esc(r.id)}" available="${r.inStock}">
         <url>${esc(r.url)}</url>
-        <price>${r.price}</price>
+        <price>${Math.ceil(r.dropPrice * (1 + markup / 100))}</price>
         <currencyId>UAH</currencyId>
         <categoryId>${catId.get(r.categorySlug) ?? 0}</categoryId>
 ${[r.image, ...r.images.filter((i) => i !== r.image)].slice(0, 10).map((i) => `        <picture>${esc(i)}</picture>`).join('\n')}
         <name>${esc(r.title)}</name>
         <vendor>${esc(r.brand || SITE_NAME)}</vendor>
         <vendorCode>${esc(r.id)}</vendorCode>
-        <description><![CDATA[${r.description.replace(/]]>/g, ']]&gt;').slice(0, 3000)}]]></description>
+        <description><![CDATA[${cdata(r.description.slice(0, 3000))}]]></description>
         <param name="Дроп-ціна">${r.dropPrice}</param>
       </offer>`
     )
@@ -80,11 +89,15 @@ ${offers}
 }
 
 export async function GET(req: Request) {
-  if (rateLimited(req, 'price-list', 30, 10 * 60 * 1000)) {
-    return new Response('Забагато запитів. Спробуйте пізніше.', { status: 429 });
-  }
   const sp = new URL(req.url).searchParams;
   const format = sp.get('format') === 'xml' ? 'xml' : 'csv';
+  // XML-фід регулярно забирають маркетплейси з одних і тих самих IP — для нього ліміт значно вищий
+  if (rateLimited(req, `price-list-${format}`, format === 'xml' ? 600 : 30, 10 * 60 * 1000)) {
+    return new Response('Забагато запитів. Спробуйте пізніше.', { status: 429 });
+  }
+  // наценка дропшипера для ціни у фіді, % від дроп-ціни
+  const markupRaw = Number(sp.get('markup'));
+  const markup = sp.has('markup') && Number.isFinite(markupRaw) ? Math.min(300, Math.max(0, Math.round(markupRaw))) : DEFAULT_FEED_MARKUP;
   const categoryParam = sp.get('category') || '';
   const category = catalogCategory.some((c) => c.slug === categoryParam) ? categoryParam : undefined;
   const rows = await getPriceList({ category, inStockOnly: sp.get('inStock') === '1' });
@@ -93,7 +106,7 @@ export async function GET(req: Request) {
   const base = `mobistuff-drop-${category ? category.replace(/^category-/, '') + '-' : ''}${stamp}`;
 
   if (format === 'xml') {
-    return new Response(toYml(rows), {
+    return new Response(toYml(rows, markup), {
       headers: {
         'Content-Type': 'application/xml; charset=utf-8',
         'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',

@@ -23,9 +23,11 @@ async function call(method: string, body: Record<string, unknown> | FormData) {
   return r ? r.json().catch(() => null) : null;
 }
 
-export async function notifyTelegram(text: string, buttons?: Button[][]) {
-  if (!telegramConfigured()) return;
-  await call('sendMessage', { chat_id: chatId(), text: text.slice(0, 4000), ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}) });
+/** Повертає true, якщо Telegram підтвердив доставку */
+export async function notifyTelegram(text: string, buttons?: Button[][]): Promise<boolean> {
+  if (!telegramConfigured()) return false;
+  const r = await call('sendMessage', { chat_id: chatId(), text: text.slice(0, 4000), ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}) });
+  return Boolean(r?.ok);
 }
 
 export async function sendTelegramFile(filename: string, content: Uint8Array, caption: string) {

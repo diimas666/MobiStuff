@@ -637,7 +637,7 @@ body {
     #0b0d0c;
 }
 @media print {
-  header, footer, nav, .print\:hidden { display: none !important; }
+  .site-header, .site-footer, .print\:hidden { display: none !important; }
   main { margin-top: 0 !important; padding-top: 0 !important; }
   body { background: #fff !important; }
 }
