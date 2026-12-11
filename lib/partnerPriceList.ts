@@ -24,10 +24,28 @@ export type PriceListRow = {
 
 const abs = (src: string) => (src?.startsWith('/') ? absoluteUrl(src) : src || '');
 
-/** Прайс для дропшиперів: ціна сайту + дроп-ціна. Фільтр за категорією — slug з каталогу. */
-export async function getPriceList({ category, inStockOnly = false }: { category?: string; inStockOnly?: boolean } = {}) {
+export type PriceListScope = { category?: string; subcategory?: string; title: string };
+
+/** Розпізнає slug категорії або підкатегорії з каталогу (усе інше — «увесь каталог») */
+export function resolvePriceListScope(slug?: string | null): PriceListScope | null {
+  if (!slug) return null;
+  for (const c of catalogCategory) {
+    if (c.slug === slug) return { category: c.slug, title: c.title };
+    const sub = c.subcategories.find((s) => s.slug === slug);
+    if (sub) return { category: c.slug, subcategory: sub.slug, title: `${c.title} · ${sub.title}` };
+  }
+  return null;
+}
+
+/** Прайс для дропшиперів: ціна сайту + дроп-ціна. Фільтр — категорія або підкатегорія з каталогу. */
+export async function getPriceList({
+  category,
+  subcategory,
+  inStockOnly = false,
+}: { category?: string; subcategory?: string; inStockOnly?: boolean } = {}) {
   const filter: Record<string, unknown> = { price: { $gt: 0 } };
   if (category) filter.categorySlug = category;
+  if (subcategory) filter.subcategorySlug = subcategory;
   if (inStockOnly) filter.inStock = { $ne: false };
 
   await dbConnect();
@@ -39,7 +57,7 @@ export async function getPriceList({ category, inStockOnly = false }: { category
   const catTitle = new Map(catalogCategory.map((c) => [c.slug, c.title]));
   const subTitle = new Map(catalogCategory.flatMap((c) => c.subcategories.map((s) => [s.slug, s.title] as const)));
 
-  return products.map<PriceListRow>((p) => ({
+  const rows = products.map<PriceListRow>((p) => ({
     id: String(p._id),
     title: p.title,
     brand: p.brand || '',
@@ -54,4 +72,6 @@ export async function getPriceList({ category, inStockOnly = false }: { category
     images: (p.images || []).filter(Boolean).map(abs),
     description: stripHtml(p.description || ''),
   }));
+  // товари без категорії — в кінець прайсу
+  return [...rows.filter((r) => r.category), ...rows.filter((r) => !r.category)];
 }

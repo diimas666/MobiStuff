@@ -59,7 +59,11 @@ const faq = [
 ];
 
 export default function DropshippingPage() {
-  const categories = catalogCategory.map((c) => ({ slug: c.slug, title: c.title }));
+  const categories = catalogCategory.map((c) => ({
+    slug: c.slug,
+    title: c.title,
+    subcategories: c.subcategories.map((s) => ({ slug: s.slug, title: s.title })),
+  }));
   const exampleDrop = dropPrice(examplePrice);
 
   return (

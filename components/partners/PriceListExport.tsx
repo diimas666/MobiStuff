@@ -2,13 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import Dropdown from '@/components/partners/Dropdown';
+import PriceListCategorySheet, { type PriceListCategory } from '@/components/partners/PriceListCategorySheet';
 import { Copy, FileCode2, FileSpreadsheet, FileText, Check } from 'lucide-react';
 
-type Cat = { slug: string; title: string };
 
 /** Вибір категорії + вивантаження прайсу в Excel / PDF / XML (YML) */
-export default function PriceListExport({ categories }: { categories: Cat[] }) {
+export default function PriceListExport({ categories }: { categories: PriceListCategory[] }) {
   const [category, setCategory] = useState('');
   const [inStock, setInStock] = useState(true);
   const [copied, setCopied] = useState(false);
@@ -20,7 +19,8 @@ export default function PriceListExport({ categories }: { categories: Cat[] }) {
   const q = qs.toString();
   const csv = `/api/dropshipping/price-list?format=csv${q ? `&${q}` : ''}`;
   const xml = `/api/dropshipping/price-list?format=xml&markup=${markup}${q ? `&${q}` : ''}`;
-  const pdf = `/dropshipping/price-list${q ? `?${q}` : ''}`;
+  const pdf = `/api/dropshipping/price-list?format=pdf${q ? `&${q}` : ''}`;
+  const printView = `/dropshipping/price-list?view=print${q ? `&${q}` : ''}`;
 
   async function copyFeed() {
     try {
@@ -37,13 +37,7 @@ export default function PriceListExport({ categories }: { categories: Cat[] }) {
   return (
     <div>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Dropdown
-          ariaLabel="Категорія прайсу"
-          value={category}
-          onChange={setCategory}
-          options={[{ value: '', label: 'Увесь каталог' }, ...categories.map((c) => ({ value: c.slug, label: c.title }))]}
-          className="w-full sm:max-w-sm"
-        />
+        <PriceListCategorySheet categories={categories} value={category} onChange={setCategory} className="w-full sm:max-w-sm" />
         <label className="flex cursor-pointer items-center gap-2 text-[15px] text-ink-2">
           <input type="checkbox" checked={inStock} onChange={(e) => setInStock(e.target.checked)} className="h-5 w-5 accent-[var(--accent)]" />
           Тільки в наявності
@@ -57,12 +51,13 @@ export default function PriceListExport({ categories }: { categories: Cat[] }) {
           <p className="mt-1 flex-1 text-[14px] text-ink-2">Таблиця з цінами сайту, дроп-цінами, фото й посиланнями. Відкривається в Excel і Google Таблицях.</p>
           <span className="link-more mt-4 text-[15px]">Завантажити .csv</span>
         </a>
-        <Link href={pdf} target="_blank" className={card}>
+        <div className={card}>
           <FileText className="h-9 w-9 text-accent" strokeWidth={1.5} />
           <h3 className="mt-5 text-[19px] font-semibold">PDF-прайс</h3>
-          <p className="mt-1 flex-1 text-[14px] text-ink-2">Гарний прайс для друку або відправки клієнтам у месенджери.</p>
-          <span className="link-more mt-4 text-[15px]">Відкрити й зберегти PDF</span>
-        </Link>
+          <p className="mt-1 flex-1 text-[14px] text-ink-2">Готовий PDF із цінами сайту й дроп-цінами — для друку або відправки клієнтам у месенджери.</p>
+          <a href={pdf} target="_blank" rel="noopener" className="link-more mt-4 text-[15px]">Завантажити PDF</a>
+          <Link href={printView} target="_blank" className="mt-2 text-[14px] text-ink-2 hover:underline">Версія з фото для друку</Link>
+        </div>
         <div className={card}>
           <FileCode2 className="h-9 w-9 text-accent" strokeWidth={1.5} />
           <h3 className="mt-5 text-[19px] font-semibold">XML для маркетплейсів</h3>

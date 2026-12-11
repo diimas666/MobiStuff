@@ -66,7 +66,7 @@ export function dropPriceOf(sitePrice: number, percent: number) {
 export const PARTNER_LINKS = {
   wholesale: '/partners',
   dropshipping: '/dropshipping',
-  priceListPdf: '/dropshipping/price-list',
+  priceListPdf: '/api/dropshipping/price-list?format=pdf',
   priceListCsv: '/api/dropshipping/price-list?format=csv',
   priceListXml: '/api/dropshipping/price-list?format=xml',
 };

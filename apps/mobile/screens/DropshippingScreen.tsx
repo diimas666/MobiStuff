@@ -4,6 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { Screen } from '../components/Screen';
 import { PartnerHeader } from '../components/partners/PartnerHeader';
+import { PriceListCategorySheet, type PriceListScope } from '../components/partners/PriceListCategorySheet';
 import {
   Chips,
   Eyebrow,
@@ -37,6 +38,7 @@ export function DropshippingScreen({ navigation }: Props) {
   const pct = terms.dropPercent;
   const { items, totalQuantity } = useCart();
   const [perDay, setPerDay] = useState(5);
+  const [priceScope, setPriceScope] = useState<PriceListScope>(null);
   const [avgPrice, setAvgPrice] = useState(500);
   const [markup, setMarkup] = useState(25);
 
@@ -69,16 +71,23 @@ export function DropshippingScreen({ navigation }: Props) {
     exportBtn: { flex: 1, backgroundColor: c.card, borderRadius: 20, paddingVertical: 16, alignItems: 'center', gap: 6 },
     exportTitle: { fontSize: 15, fontWeight: '700', color: c.text },
     exportSub: { fontSize: 12, color: c.ink3, textAlign: 'center', paddingHorizontal: 4 },
+    feedLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 12 },
+    feedLinkText: { fontSize: 14, fontWeight: '600', color: c.primary },
     orderCard: { backgroundColor: c.card, borderRadius: 26, padding: 18, gap: 14 },
     orderTitle: { fontSize: 20, fontWeight: '700', color: c.text, letterSpacing: -0.3 },
     orderText: { fontSize: 15, lineHeight: 21, color: c.ink3 },
   }));
 
+  // прайс: категорія + тільки товари в наявності
+  const exportUrl = (path: string) => {
+    const qs = `inStock=1${priceScope ? `&category=${encodeURIComponent(priceScope.slug)}` : ''}`;
+    return `${baseUrl}${path}&${qs}`;
+  };
   const openExport = (path: string) => {
-    void Linking.openURL(`${baseUrl}${path}`).catch(() => showToast('Не вдалося відкрити прайс', 'error'));
+    void Linking.openURL(exportUrl(path)).catch(() => showToast('Не вдалося відкрити прайс', 'error'));
   };
   const shareFeed = () => {
-    void Share.share({ message: `${baseUrl}${PARTNER_LINKS.priceListXml}` }).catch(() => {});
+    void Share.share({ message: exportUrl(PARTNER_LINKS.priceListXml) }).catch(() => {});
   };
 
   return (
@@ -186,6 +195,7 @@ export function DropshippingScreen({ navigation }: Props) {
           {/* Прайс */}
           <View>
             <SectionTitle eyebrow="Прайс" title="Вивантажте товари" text={`Ціни сайту та дроп-ціни (+${pct}%) з фото, описами й посиланнями.`} />
+            <PriceListCategorySheet value={priceScope} onChange={setPriceScope} />
             <View style={styles.exportRow}>
               <Pressable testID="export-csv" accessibilityRole="button" style={({ pressed }) => [styles.exportBtn, pressed && { opacity: 0.8 }]} onPress={() => openExport(PARTNER_LINKS.priceListCsv)}>
                 <Ionicons name="grid" size={26} color="#1D6F42" />
@@ -197,12 +207,16 @@ export function DropshippingScreen({ navigation }: Props) {
                 <Text style={styles.exportTitle}>PDF</Text>
                 <Text style={styles.exportSub}>для клієнтів</Text>
               </Pressable>
-              <Pressable testID="export-xml" accessibilityRole="button" style={({ pressed }) => [styles.exportBtn, pressed && { opacity: 0.8 }]} onPress={shareFeed}>
+              <Pressable testID="export-xml" accessibilityRole="button" style={({ pressed }) => [styles.exportBtn, pressed && { opacity: 0.8 }]} onPress={() => openExport(PARTNER_LINKS.priceListXml)}>
                 <Ionicons name="code-slash" size={26} color={colors.primary} />
                 <Text style={styles.exportTitle}>XML</Text>
                 <Text style={styles.exportSub}>Prom, Rozetka</Text>
               </Pressable>
             </View>
+            <Pressable testID="export-xml-share" accessibilityRole="button" onPress={shareFeed} hitSlop={8} style={styles.feedLink}>
+              <Ionicons name="share-outline" size={17} color={colors.primary} />
+              <Text style={styles.feedLinkText}>Поділитися посиланням на XML-фід</Text>
+            </Pressable>
           </View>
 
           <View>

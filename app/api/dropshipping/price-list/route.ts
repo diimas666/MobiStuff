@@ -1,17 +1,20 @@
-import { getPriceList, type PriceListRow } from '@/lib/partnerPriceList';
+import { getPriceList, resolvePriceListScope, type PriceListRow } from '@/lib/partnerPriceList';
 import { catalogCategory } from '@/data/catalogCategory';
 import { DROP_SERVICE_PERCENT } from '@/data/partnerTerms';
 import { SITE_NAME, absoluteUrl } from '@/lib/site';
 import { rateLimited } from '@/lib/rateLimit';
+import { renderPriceListPdf } from '@/lib/priceListPdf';
 
 /**
  * Вивантаження прайсу для дропшиперів:
  *   ?format=csv  — Excel (CSV з BOM і «;», відкривається в Excel / Google Таблицях)
  *   ?format=xml  — YML для Prom.ua, Rozetka, Хорошоп, OpenCart; <price> = дроп-ціна + ?markup=N% (за замовчуванням 20%)
  *   ?category=<slug>  ?inStock=1
- * PDF — сторінка /dropshipping/price-list (друк → «Зберегти як PDF»).
+ *   ?format=pdf  — PDF-прайс (A4, ціни сайту й дроп-ціни, назви — посилання на товари)
+ * Версія для друку з фото — сторінка /dropshipping/price-list?view=print.
  */
 export const revalidate = 3600;
+export const maxDuration = 60;
 
 const DEFAULT_FEED_MARKUP = 20;
 
@@ -90,7 +93,8 @@ ${offers}
 
 export async function GET(req: Request) {
   const sp = new URL(req.url).searchParams;
-  const format = sp.get('format') === 'xml' ? 'xml' : 'csv';
+  const formatParam = sp.get('format');
+  const format = formatParam === 'xml' || formatParam === 'pdf' ? formatParam : 'csv';
   // XML-фід регулярно забирають маркетплейси з одних і тих самих IP — для нього ліміт значно вищий
   if (await rateLimited(req, `price-list-${format}`, format === 'xml' ? 600 : 30, 10 * 60 * 1000)) {
     return new Response('Забагато запитів. Спробуйте пізніше.', { status: 429 });
@@ -98,12 +102,28 @@ export async function GET(req: Request) {
   // наценка дропшипера для ціни у фіді, % від дроп-ціни
   const markupRaw = Number(sp.get('markup'));
   const markup = sp.has('markup') && Number.isFinite(markupRaw) ? Math.min(300, Math.max(0, Math.round(markupRaw))) : DEFAULT_FEED_MARKUP;
-  const categoryParam = sp.get('category') || '';
-  const category = catalogCategory.some((c) => c.slug === categoryParam) ? categoryParam : undefined;
-  const rows = await getPriceList({ category, inStockOnly: sp.get('inStock') === '1' });
+  const scope = resolvePriceListScope(sp.get('category'));
+  const rows = await getPriceList({
+    category: scope?.category,
+    subcategory: scope?.subcategory,
+    inStockOnly: sp.get('inStock') === '1',
+  });
 
   const stamp = new Date().toISOString().slice(0, 10);
-  const base = `mobistuff-drop-${category ? category.replace(/^category-/, '') + '-' : ''}${stamp}`;
+  const scopeSlug = scope?.subcategory ?? scope?.category;
+  const base = `mobistuff-drop-${scopeSlug ? scopeSlug.replace(/^category-/, '') + '-' : ''}${stamp}`;
+
+  if (format === 'pdf') {
+    const pdf = await renderPriceListPdf(rows, { categoryTitle: scope?.title });
+    return new Response(new Uint8Array(pdf), {
+      headers: {
+        'Content-Type': 'application/pdf',
+        // inline — на телефоні PDF одразу відкривається, звідти його можна зберегти чи переслати
+        'Content-Disposition': `inline; filename="${base}.pdf"`,
+        'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
+      },
+    });
+  }
 
   if (format === 'xml') {
     return new Response(toYml(rows, markup), {

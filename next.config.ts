@@ -57,6 +57,22 @@ const nextConfig: NextConfig = {
     ],
   },
   poweredByHeader: false,
+  // pdfkit читає свої метрики шрифтів із диска, а PDF-прайс — шрифти з assets/fonts
+  serverExternalPackages: ['pdfkit'],
+  outputFileTracingIncludes: {
+    '/api/dropshipping/price-list': ['./assets/fonts/**/*'],
+  },
+  async redirects() {
+    return [
+      {
+        // старе посилання «PDF» (так його відкриває застосунок 1.3) → готовий PDF; ?view=print — версія з фото
+        source: '/dropshipping/price-list',
+        missing: [{ type: 'query', key: 'view' }],
+        destination: '/api/dropshipping/price-list?format=pdf&inStock=1',
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [
       {
