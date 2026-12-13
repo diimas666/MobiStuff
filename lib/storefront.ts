@@ -3,6 +3,7 @@ import dbConnect from '@/lib/dbConnect';
 import ProductModel from '@/app/api/models/Product';
 import Promotion from '@/app/api/models/Promotion';
 import { resolvePromotionImageUrl } from '@/lib/promotionMedia';
+import { getPromotionProducts } from '@/lib/promotionProducts';
 import type { Product } from '@/interface/product';
 
 /** Лише поля, потрібні карточці товару — у рази менший HTML/RSC, ніж повний документ з описом */
@@ -51,6 +52,10 @@ export interface StorePromotion {
   color?: string;
   emoji?: string;
   imageUrl?: string;
+  /** Фото реальних товарів акції (до 3) */
+  productImages: string[];
+  /** Найбільша знижка серед товарів акції */
+  maxDiscount?: number;
   href: string;
 }
 
@@ -59,7 +64,8 @@ export const getPromotions = cache(async (): Promise<StorePromotion[]> => {
   try {
     await dbConnect();
     const items = await Promotion.find({ isActive: true }).sort({ sortOrder: 1, createdAt: -1 }).limit(12).lean<Record<string, any>[]>();
-    return items.map((p) => ({
+    const products = await getPromotionProducts(items);
+    return items.map((p, i) => ({
       id: String(p._id),
       title: p.title,
       subtitle: p.subtitle || undefined,
@@ -67,6 +73,8 @@ export const getPromotions = cache(async (): Promise<StorePromotion[]> => {
       color: p.color || undefined,
       emoji: p.emoji || undefined,
       imageUrl: resolvePromotionImageUrl(p),
+      productImages: products[i]?.productImages ?? [],
+      maxDiscount: products[i]?.maxDiscount,
       href:
         p.linkType === 'on_sale'
           ? `/sale${p.categorySlug ? `?category=${encodeURIComponent(p.categorySlug)}` : ''}`

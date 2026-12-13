@@ -8,6 +8,10 @@ export type PromoBanner = {
   color: string;
   emoji: string;
   imageUrl?: string;
+  /** Фото реальних товарів акції з сайту (до 3) */
+  productImages?: string[];
+  /** Найбільша знижка серед товарів акції, % */
+  maxDiscount?: number;
   linkType: PromotionLinkType;
   categorySlug: string;
   categoryTitle: string;
