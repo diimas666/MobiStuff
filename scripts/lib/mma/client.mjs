@@ -117,22 +117,42 @@ export class MmaClient {
   }
 
   async graphql(query, variables = {}, operationName) {
-    await sleep(this.delayMs);
+    // Повтори з паузою: MMA іноді віддає 429/5xx або рве зʼєднання,
+    // і через один збій товар не повинен випадати з синхронізації
+    const MAX_ATTEMPTS = 4;
+    let lastError;
 
-    const res = await fetch(MMA_GRAPHQL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
-      },
-      body: JSON.stringify({ query, variables, operationName }),
-    });
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      await sleep(attempt === 1 ? this.delayMs : 1000 * 2 ** (attempt - 1));
+      try {
+        const res = await fetch(MMA_GRAPHQL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+          },
+          body: JSON.stringify({ query, variables, operationName }),
+          signal: AbortSignal.timeout(30000),
+        });
 
-    const json = await res.json();
-    if (json.errors?.length) {
-      throw new Error(json.errors.map((e) => e.message).join('; '));
+        if (res.status === 429 || res.status >= 500) {
+          lastError = new Error(`MMA HTTP ${res.status}`);
+          continue;
+        }
+
+        const json = await res.json();
+        if (json.errors?.length) {
+          // Помилка в самому запиті (не мережа) — повтор не допоможе
+          throw Object.assign(new Error(json.errors.map((e) => e.message).join('; ')), { fatal: true });
+        }
+        return json.data;
+      } catch (err) {
+        if (err?.fatal) throw err;
+        lastError = err;
+      }
     }
-    return json.data;
+
+    throw lastError;
   }
 
   async getRootCategories() {

@@ -39,6 +39,10 @@ const ProductSchema = new mongoose.Schema(
     mmaSourceCurrency: String,
     priceManuallyEdited: { type: Boolean, default: false },
     lastSyncedAt: Date,
+    // Коли востаннє тягнули повну картку товару (опис, фото, бренд, категорія)
+    mmaDetailsSyncedAt: Date,
+    // Хлібні крихти MMA: потрібні, щоб рахувати наценку без повторного запиту картки
+    mmaBreadcrumbs: [{ _id: false, name: String, slug: String }],
     manualFields: [String],
   },
   { timestamps: true, suppressReservedKeysWarning: true }
@@ -49,6 +53,28 @@ const Product =
   mongoose.model('SyncProduct', ProductSchema, 'products');
 
 const DETAIL_CONCURRENCY = 12;
+const CATEGORY_CONCURRENCY = 6;
+const DB_BATCH = 500;
+/** Повну картку товару оновлюємо раз на тиждень, щодня — лише ціну й наявність */
+const DETAILS_REFRESH_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Стабільний «день тижня» для товару: картки оновлюються порціями ~1/7 щодня, а не всі разом */
+function refreshSlot(key) {
+  let h = 0;
+  for (const ch of String(key)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % DETAILS_REFRESH_DAYS;
+}
+
+function needsDetails(existing, listing, today) {
+  if (process.env.MMA_FULL_DETAILS === '1') return true;
+  if (!existing) return true; // новий товар
+  if (!existing.mmaDetailsSyncedAt || !existing.mmaBreadcrumbs?.length) return true;
+  if (existing.mmaSlug !== listing.translation?.slug) return true; // змінився slug — перевіряємо картку
+  const age = Date.now() - new Date(existing.mmaDetailsSyncedAt).getTime();
+  if (age > (DETAILS_REFRESH_DAYS + 1) * DAY_MS) return true;
+  return refreshSlot(listing.key) === today % DETAILS_REFRESH_DAYS && age > DAY_MS / 2;
+}
 
 async function runPool(items, worker, concurrency) {
   const results = [];
@@ -128,48 +154,47 @@ function buildProductDoc(listing, details, client) {
     isNew: listing.novelty || false,
     tags: [brand, category].filter(Boolean),
     lastSyncedAt: new Date(),
+    mmaDetailsSyncedAt: new Date(),
+    mmaBreadcrumbs: breadcrumbs.map((b) => ({ name: b.name, slug: b.slug })),
   };
 }
 
-async function upsertProduct(doc) {
-  const existing = await Product.findOne({ mmaKey: doc.mmaKey });
+/**
+ * Швидке оновлення без запиту картки: ціна, наявність, назва, РРЦ.
+ * Категорію для наценки беремо зі збережених хлібних крихт — результат той самий,
+ * що й при повній синхронізації.
+ */
+function buildQuickUpdate(listing, existing) {
+  const breadcrumbs = existing.mmaBreadcrumbs?.map((b) => ({ name: b.name, slug: b.slug })) || [];
+  const title = listing.translation?.name || existing.title;
+  const { categorySlug, subcategorySlug } = mapCategories(breadcrumbs, title);
+  const ctx = { categorySlug, subcategorySlug, breadcrumbs, title };
 
-  if (!existing) {
-    if (!doc.price) {
-      doc.price = 1;
-      console.warn(
-        `⚠️  ${doc.mmaKey}: цена неизвестна (добавьте MMA_LOGIN в .env.local)`
-      );
-    }
+  const sourcePrice = listing.productVariantInfo?.price?.minValue || 0;
+  const rrp = listing.recommendedRetailPrice || existing.mmaRrp || 0;
+  const sourceOldPrice = listing.productVariantInfo?.price?.minOldValue || null;
+  const { price } = retailPriceFor(sourcePrice, rrp, ctx);
 
-    await Product.create(doc);
-    return { action: 'created' };
-  }
-
-  const update = {
-    title: doc.title,
-    description: doc.description,
-    image: doc.image,
-    images: doc.images,
-    inStock: doc.inStock,
-    category: doc.category,
-    categorySlug: doc.categorySlug,
-    subcategorySlug: doc.subcategorySlug,
-    brand: doc.brand,
-    mmaSlug: doc.mmaSlug,
-    mmaSourcePrice: doc.mmaSourcePrice,
-    mmaSourceCurrency: doc.mmaSourceCurrency,
-    mmaRrp: doc.mmaRrp,
-    isNew: doc.isNew,
-    tags: doc.tags,
-    lastSyncedAt: doc.lastSyncedAt,
+  return {
+    mmaKey: listing.key,
+    title,
+    price,
+    oldPrice: sourceOldPrice ? applyMarkup(sourceOldPrice, ctx) : undefined,
+    inStock: mapAvailability(listing.availabilityStatus),
+    mmaSourcePrice: sourcePrice > 0 ? sourcePrice : undefined,
+    mmaSourceCurrency: sourcePrice > 0 ? sourceCurrency() : undefined,
+    mmaRrp: rrp > 0 ? Math.ceil(rrp) : undefined,
+    isNew: listing.novelty || false,
+    lastSyncedAt: new Date(),
   };
+}
 
-  if (!existing.priceManuallyEdited && doc.price) {
-    update.price = doc.price;
-    update.oldPrice = doc.oldPrice;
+/** Прибирає з оновлення поля, змінені вручну в адмінці, і ручну ціну */
+function protectManual(update, existing) {
+  if (existing.priceManuallyEdited || !update.price) {
+    delete update.price;
+    delete update.oldPrice;
   }
-
   // Не перезаписуємо те, що змінили вручну в адмінці (назва, опис, фото, позначки…)
   for (const field of existing.manualFields ?? []) {
     delete update[field];
@@ -178,9 +203,73 @@ async function upsertProduct(doc) {
       delete update.subcategorySlug;
     }
   }
+  // undefined у $set Mongo зберіг би як null — прибираємо
+  for (const k of Object.keys(update)) if (update[k] === undefined) delete update[k];
+  return update;
+}
 
-  await Product.updateOne({ _id: existing._id }, { $set: update });
-  return { action: 'updated' };
+/** Операція для bulkWrite замість findOne + updateOne на кожен товар */
+function upsertOp(doc, existing, quick) {
+  if (!existing) {
+    if (!doc.price) {
+      doc.price = 1;
+      console.warn(`⚠️  ${doc.mmaKey}: цена неизвестна (добавьте MMA_LOGIN в .env.local)`);
+    }
+    return { action: 'created', op: { insertOne: { document: doc } } };
+  }
+
+  const { mmaKey, ...rest } = doc;
+  let update;
+  if (quick) {
+    update = rest;
+  } else {
+    update = {
+      title: doc.title,
+      description: doc.description,
+      image: doc.image,
+      images: doc.images,
+      inStock: doc.inStock,
+      category: doc.category,
+      categorySlug: doc.categorySlug,
+      subcategorySlug: doc.subcategorySlug,
+      brand: doc.brand,
+      mmaSlug: doc.mmaSlug,
+      mmaSourcePrice: doc.mmaSourcePrice,
+      mmaSourceCurrency: doc.mmaSourceCurrency,
+      mmaRrp: doc.mmaRrp,
+      isNew: doc.isNew,
+      tags: doc.tags,
+      lastSyncedAt: doc.lastSyncedAt,
+      mmaDetailsSyncedAt: doc.mmaDetailsSyncedAt,
+      mmaBreadcrumbs: doc.mmaBreadcrumbs,
+      price: doc.price,
+      oldPrice: doc.oldPrice,
+    };
+  }
+  const clearOldPrice = 'price' in update && update.oldPrice === undefined;
+  protectManual(update, existing);
+  // Акція в MMA закінчилась — прибираємо закреслену ціну
+  const mongoUpdate = { $set: update };
+  if (clearOldPrice && 'price' in update) mongoUpdate.$unset = { oldPrice: '' };
+  return {
+    action: 'updated',
+    op: { updateOne: { filter: { _id: existing._id }, update: mongoUpdate } },
+  };
+}
+
+/** Пише накопичені операції пачками; помилки окремих товарів не зупиняють решту */
+async function flushOps(ops, stats) {
+  while (ops.length) {
+    const batch = ops.splice(0, DB_BATCH);
+    try {
+      await Product.bulkWrite(batch, { ordered: false });
+    } catch (err) {
+      const failed = err?.writeErrors?.length ?? (Array.isArray(err?.result?.getWriteErrors?.()) ? err.result.getWriteErrors().length : null);
+      if (failed == null) throw err;
+      stats.errors += failed;
+      console.warn(`\n❌ Помилок запису в пачці: ${failed} (${err.writeErrors?.[0]?.errmsg ?? err.message})`);
+    }
+  }
 }
 
 async function main() {
@@ -221,61 +310,94 @@ async function main() {
   console.log(`📂 Категорий MMA: ${categorySlugs.length}`);
 
   const productMap = new Map();
+  const startedAt = Date.now();
+  let doneCategories = 0;
 
-  for (const [i, slug] of categorySlugs.entries()) {
-    process.stdout.write(
-      `\r📦 Категория ${i + 1}/${categorySlugs.length}: ${slug}...`
-    );
-    try {
-      const products = await client.fetchAllCategoryProducts(slug);
-      for (const p of products) {
-        if (p.key) productMap.set(p.key, p);
+  // Категорії тягнемо паралельно (раніше — по одній)
+  await runPool(
+    categorySlugs,
+    async (slug) => {
+      try {
+        const products = await client.fetchAllCategoryProducts(slug);
+        for (const p of products) {
+          if (p.key) productMap.set(p.key, p);
+        }
+      } catch (err) {
+        console.warn(`\n⚠️  Ошибка категории ${slug}: ${err.message}`);
       }
-    } catch (err) {
-      console.warn(`\n⚠️  Ошибка категории ${slug}: ${err.message}`);
-    }
-  }
+      doneCategories++;
+      process.stdout.write(`\r📦 Категорий загружено ${doneCategories}/${categorySlugs.length}`);
+    },
+    CATEGORY_CONCURRENCY
+  );
 
-  console.log(`\n✅ Уникальных товаров: ${productMap.size}`);
+  console.log(`\n✅ Уникальных товаров: ${productMap.size} (${Math.round((Date.now() - startedAt) / 1000)} с)`);
 
-  let listings = [...productMap.values()];
+  let listings = [...productMap.values()].filter((l) => l.key && l.translation?.slug);
   if (productLimit > 0) listings = listings.slice(0, productLimit);
+
+  // Один запит замість findOne на кожен товар
+  const existingList = await Product.find(
+    { mmaKey: { $in: listings.map((l) => l.key) } },
+    { mmaKey: 1, mmaSlug: 1, title: 1, mmaRrp: 1, priceManuallyEdited: 1, manualFields: 1, mmaDetailsSyncedAt: 1, mmaBreadcrumbs: 1 }
+  ).lean();
+  const existingByKey = new Map(existingList.map((p) => [p.mmaKey, p]));
+
+  const today = Math.floor(Date.now() / DAY_MS);
+  const detailListings = listings.filter((l) => needsDetails(existingByKey.get(l.key), l, today));
+  const detailSet = new Set(detailListings);
+  const quickListings = listings.filter((l) => !detailSet.has(l));
+  console.log(`   Повна картка: ${detailListings.length}, лише ціна/наявність: ${quickListings.length}`);
 
   const seenKeys = new Set();
   const stats = { created: 0, updated: 0, skipped: 0, errors: 0 };
+  const ops = [];
+
+  for (const listing of quickListings) {
+    const existing = existingByKey.get(listing.key);
+    const { action, op } = upsertOp(buildQuickUpdate(listing, existing), existing, true);
+    seenKeys.add(listing.key);
+    stats[action]++;
+    ops.push(op);
+  }
+  await flushOps(ops, stats);
 
   await runPool(
-    listings,
+    detailListings,
     async (listing) => {
       try {
-        const slug = listing.translation?.slug;
-        if (!slug || !listing.key) return;
-
-        const details = await client.fetchProductDetails(slug);
+        const details = await client.fetchProductDetails(listing.translation.slug);
         const doc = buildProductDoc(listing, details, client);
         seenKeys.add(doc.mmaKey);
 
-        const result = await upsertProduct(doc);
-        stats[result.action === 'created' ? 'created' : result.action === 'updated' ? 'updated' : 'skipped']++;
+        const existing = existingByKey.get(doc.mmaKey);
+        const { action, op } = upsertOp(doc, existing, false);
+        stats[action]++;
+        ops.push(op);
+        if (ops.length >= DB_BATCH) await flushOps(ops, stats);
 
-        const markup = getMarkupPercent(
-          doc.categorySlug,
-          doc.subcategorySlug,
-          details?.category?.breadcrumbs,
-          doc.title
-        );
         if (stats.created + stats.updated <= 3) {
-          console.log(
-            `\n   ${result.action}: ${doc.title.slice(0, 50)} | ${doc.price || '?'} грн (+${markup}%)`
-          );
+          const markup = getMarkupPercent(doc.categorySlug, doc.subcategorySlug, details?.category?.breadcrumbs, doc.title);
+          console.log(`\n   ${action}: ${doc.title?.slice(0, 50)} | ${doc.price || '?'} грн (+${markup}%)`);
         }
       } catch (err) {
-        stats.errors++;
+        // Картку не отримали, але товар є в лістингу — оновлюємо хоча б ціну й наявність
+        const existing = existingByKey.get(listing.key);
+        if (existing?.mmaBreadcrumbs?.length) {
+          const { op } = upsertOp(buildQuickUpdate(listing, existing), existing, true);
+          ops.push(op);
+          seenKeys.add(listing.key);
+          stats.updated++;
+        } else {
+          stats.errors++;
+          if (existing) seenKeys.add(listing.key); // не знімаємо з наявності через збій запиту
+        }
         console.warn(`\n❌ ${listing.key}: ${err.message}`);
       }
     },
     DETAIL_CONCURRENCY
   );
+  await flushOps(ops, stats);
 
   let stale = { modifiedCount: 0 };
   let legacy = { modifiedCount: 0 };
@@ -309,6 +431,8 @@ async function main() {
   console.log(`   Ошибок:      ${stats.errors}`);
   console.log(`   Снято с наличия (нет в MMA): ${stale.modifiedCount}`);
   console.log(`   Снято старых товаров без MMA: ${legacy.modifiedCount}`);
+  const minutes = ((Date.now() - startedAt) / 60000).toFixed(1);
+  console.log(`   Время: ${minutes} мин`);
 
   const inStockNow = await Product.countDocuments({ inStock: true });
   await mongoose.disconnect();
@@ -316,7 +440,8 @@ async function main() {
     `🔄 Синхронізація MMA${isFullSync && !trustworthy ? ' ⚠️ неповна' : ''}\n` +
       `Оновлено: ${stats.updated}, нових: ${stats.created}, помилок: ${stats.errors}\n` +
       `Знято з наявності: ${stale.modifiedCount + legacy.modifiedCount}\n` +
-      `Зараз в наявності: ${inStockNow}`
+      `Зараз в наявності: ${inStockNow}\n` +
+      `Час: ${minutes} хв`
   );
   console.log('\n✅ Готово!');
 }
