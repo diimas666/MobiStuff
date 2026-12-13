@@ -641,3 +641,23 @@ body {
   main { margin-top: 0 !important; padding-top: 0 !important; }
   body { background: #fff !important; }
 }
+
+/* Відблиск, що пробігає по акційній картці */
+@keyframes promo-sheen {
+  0%,
+  70% {
+    transform: translateX(0) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(600%) skewX(-18deg);
+  }
+}
+.promo-sheen {
+  animation: promo-sheen 5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .promo-sheen {
+    animation: none;
+    opacity: 0;
+  }
+}

@@ -83,12 +83,12 @@ export function HomeScreen() {
 
   const promoBanners = useMemo(
     () =>
-      promotions.map(promotion => ({
-        ...promotion,
-        imageUrl:
-          promotion.imageUrl ||
-          categories.find(category => category.id === promotion.categorySlug)?.image,
-      })),
+      promotions.map(promotion => {
+        if (promotion.imageUrl || promotion.productImages?.length) return promotion;
+        // Старий сервер без productImages: показуємо фото категорії як товар на банері
+        const categoryImage = categories.find(category => category.id === promotion.categorySlug)?.image;
+        return categoryImage ? { ...promotion, productImages: [categoryImage] } : promotion;
+      }),
     [promotions, categories],
   );
 
