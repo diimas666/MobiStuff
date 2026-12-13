@@ -7,7 +7,7 @@ import { extractCompatibility, splitPhoneModels } from '@/lib/glassPhoneFilter';
 /** Усі моделі телефонів, для яких є товари (з назв «… для iPhone 15 / 15 Pro»), з кількістю */
 async function load(): Promise<{ model: string; count: number }[]> {
   await dbConnect();
-  const titles = await Product.find({ inStock: { $ne: false }, title: /\b(for|для)\s/i }).select('title').lean<{ title: string }[]>();
+  const titles = await Product.find({ inStock: { $ne: false }, title: /(^|\s)(for|для)\s/i }).select('title').lean<{ title: string }[]>();
   const counts = new Map<string, number>();
   for (const { title } of titles) {
     const compat = extractCompatibility(title);
@@ -20,4 +20,4 @@ async function load(): Promise<{ model: string; count: number }[]> {
     .sort((a, b) => b.count - a.count);
 }
 
-export const getPhoneModels = unstable_cache(load, ['phone-models-v1'], { revalidate: 3600, tags: ['products'] });
+export const getPhoneModels = unstable_cache(load, ['phone-models-v2'], { revalidate: 3600, tags: ['products'] });

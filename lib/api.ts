@@ -16,12 +16,12 @@ export interface ProductFilters {
 export const fetchProducts = unstable_cache(
   async (category?: string, subcategory?: string, filters?: ProductFilters) =>
     queryProducts({ category, subcategory, ...filters }, CARD_FIELDS),
-  ['products-cards-v1'],
+  ['products-cards-v2'],
   { revalidate: 300, tags: ['products'] }
 );
 
 export const fetchProductFacets = unstable_cache(
   async (category: string, subcategory: string) => queryProductFacets(category, subcategory),
-  ['facets-v2'],
+  ['facets-v3'],
   { revalidate: 300, tags: ['products'] }
 );

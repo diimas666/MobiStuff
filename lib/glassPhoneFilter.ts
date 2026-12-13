@@ -6,11 +6,15 @@ export function normalizePhoneModel(value: string): string {
     .replace(/\s+\d+\s*шт.*$/i, '')
     .replace(/\s+без\s+пакунку.*$/i, '')
     .replace(/\s+без\s+упаковки.*$/i, '')
+    .replace(/(^|\s)А(?=\d)/g, '$1A') // кирилична «А17» → латинська «A17»
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
 export function extractCompatibility(title: string): string | null {
-  const match = title.match(/\b(?:for|для)\s+(.+)$/i);
+  // Не `\b`: у JS-регулярках він ASCII-only і не спрацьовує перед кирилицею («для»), тож чохли «… для iPhone 17 Pro» не парсились.
+  // Беремо останнє входження: «Сумка для ноутбука … for 16"» → «16"».
+  const match = title.match(/^.*(?:^|[^\p{L}\p{N}_])(?:for|для)\s+(.+)$/iu);
   if (!match) return null;
   return normalizePhoneModel(match[1]);
 }
@@ -26,6 +30,9 @@ function inheritPhonePrefix(firstPart: string, segment: string): string {
   const first = normalizePhoneModel(firstPart);
 
   if (/^iPhone/i.test(first)) return normalizePhoneModel(`iPhone ${normalizedSegment}`);
+  if (/^Samsung Galaxy/i.test(first) && !/^Galaxy/i.test(normalizedSegment)) {
+    return normalizePhoneModel(`Samsung Galaxy ${normalizedSegment}`);
+  }
   if (/^Samsung/i.test(first)) return normalizePhoneModel(`Samsung ${normalizedSegment}`);
   if (/^Xiaomi Redmi/i.test(first)) {
     const base = first.replace(/\s+\S+$/, '');
