@@ -8,11 +8,15 @@ export function normalizePhoneModel(value: string): string {
     .replace(/\s+\d+\s*шт.*$/i, '')
     .replace(/\s+без\s+пакунку.*$/i, '')
     .replace(/\s+без\s+упаковки.*$/i, '')
+    .replace(/(^|\s)А(?=\d)/g, '$1A') // кирилична «А17» → латинська «A17»
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
 export function extractCompatibility(title: string): string | null {
-  const match = title.match(/\b(?:for|для)\s+(.+)$/i);
+  // Не `\b`: він ASCII-only і не спрацьовує перед кирилицею («для»), тож чохли «… для iPhone 17 Pro» не парсились.
+  // Беремо останнє входження: «Сумка для ноутбука … for 16"» → «16"». Без \p{L}, щоб точно працювало в Hermes.
+  const match = title.match(/^.*(?:^|[^A-Za-zА-Яа-яЁёІіЇїЄєҐґ0-9_])(?:for|для)\s+(.+)$/i);
   return match ? normalizePhoneModel(match[1]) : null;
 }
 
@@ -22,6 +26,7 @@ function inheritPrefix(first: string, segment: string): string {
   if (/^(iPhone|Samsung|Xiaomi|Redmi|Google|Huawei|Honor|Poco|POCO|Motorola|ZTE)/i.test(s)) return normalizePhoneModel(s);
   const f = normalizePhoneModel(first);
   if (/^iPhone/i.test(f)) return normalizePhoneModel(`iPhone ${s}`);
+  if (/^Samsung Galaxy/i.test(f) && !/^Galaxy/i.test(s)) return normalizePhoneModel(`Samsung Galaxy ${s}`);
   if (/^Samsung/i.test(f)) return normalizePhoneModel(`Samsung ${s}`);
   if (/^Xiaomi Redmi/i.test(f)) return normalizePhoneModel(`${f.replace(/\s+\S+$/, '')} ${s}`);
   if (/^Xiaomi/i.test(f)) return normalizePhoneModel(`Xiaomi ${s}`);
