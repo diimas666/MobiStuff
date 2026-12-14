@@ -12,11 +12,22 @@ function getCategoriesStackKey(route: CategoriesTabRoute) {
   return route.state?.key ?? route.key;
 }
 
-function hasDeepCategoriesStack(route: CategoriesTabRoute) {
+/**
+ * Стек «Каталогу» треба скинути до списку, якщо він показує не список.
+ * Промо-банер або плитка на головній відкривають категорію одразу
+ * (стек [Category], index 0): її теж скидаємо, інакше «Усі» біля
+ * «Категорії» та вкладка «Каталог» показували стару категорію.
+ */
+export function hasDeepCategoriesStack(route: CategoriesTabRoute) {
   const stackIndex = route.state?.index ?? 0;
-  const stackLength = route.state?.routes?.length ?? 0;
+  const stackRoutes = route.state?.routes ?? [];
+  const firstRouteName = stackRoutes[0]?.name;
 
-  return stackIndex > 0 || stackLength > 1;
+  return (
+    stackIndex > 0 ||
+    stackRoutes.length > 1 ||
+    (firstRouteName !== undefined && firstRouteName !== 'CategoriesList')
+  );
 }
 
 export function resetCategoriesStackToList(
@@ -74,6 +85,16 @@ export function openPromoCategory(
         screen: 'Category',
         params,
       },
+    }),
+  );
+}
+
+/** «Усі» біля «Категорії» на головній: завжди список категорій */
+export function openCategoriesList(navigation: NavigationProp<TabParamList>) {
+  navigation.dispatch(
+    CommonActions.navigate({
+      name: 'Categories',
+      params: { screen: 'CategoriesList' },
     }),
   );
 }

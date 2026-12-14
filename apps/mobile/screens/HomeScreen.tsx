@@ -28,7 +28,7 @@ import { useAppConfig } from '../hooks/useAppConfig';
 import { AppBannerCarousel } from '../components/home/AppBannerCarousel';
 import { PartnerTeaser } from '../components/home/PartnerTeaser';
 import { usePartnerTerms } from '../hooks/usePartnerTerms';
-import { openPromoCategory } from '../navigation/categoriesTabListeners';
+import { openCategoriesList, openPromoCategory } from '../navigation/categoriesTabListeners';
 import type { RootStackParamList, TabParamList } from '../navigation/types';
 import type { BrandItem } from '../types/brand';
 import type { HomeProduct } from '../types/catalog';
@@ -147,7 +147,7 @@ export function HomeScreen() {
           />
           <CategoriesSection
             items={categories}
-            onSeeAll={() => navigation.navigate('Categories')}
+            onSeeAll={() => openCategoriesList(navigation)}
             onCategoryPress={category =>
               navigation.navigate('Categories', {
                 screen: 'Category',
