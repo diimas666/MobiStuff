@@ -1,34 +1,56 @@
 name: Daily MMA Sync
 
+# Основний запуск — о 06:00 за Києвом через Vercel Cron → /api/cron/sync-mma → workflow_dispatch.
+# Розклад GitHub (schedule) запізнюється на години, тож він лише запасний:
+# якщо сьогодні вже була успішна синхронізація, запасний запуск пропускається.
 on:
+  workflow_dispatch: # Vercel Cron, кнопка в адмінці або вручну в Actions
   schedule:
-    # Запуск каждый день в 04:00 UTC (06:00 / 07:00 по Киеву)
-    - cron: '0 4 * * *'
-  workflow_dispatch: # Кнопка ручного запуска в Actions
+    - cron: '30 4 * * *' # запасний варіант
 
-# Мінімальні права для токена GitHub: лише читати код
 permissions:
   contents: read
+  actions: read # щоб перевірити, чи синхронізація вже була сьогодні
+
+# Дві синхронізації одночасно не запускаємо
+concurrency:
+  group: sync-mma
+  cancel-in-progress: false
 
 jobs:
   sync-mma:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
 
     steps:
+      - name: Skip fallback if already synced today
+        id: guard
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          since=$(date -u -d '-18 hours' +%Y-%m-%dT%H:%M:%SZ)
+          count=$(gh api "repos/${{ github.repository }}/actions/workflows/sync-mma.yml/runs?status=success&created=>=${since}&per_page=1" --jq '.total_count')
+          echo "Успішних синхронізацій за 18 год: $count"
+          if [ "$count" -gt 0 ]; then echo "skip=true" >> "$GITHUB_OUTPUT"; fi
+
       - name: Checkout code
+        if: steps.guard.outputs.skip != 'true'
         uses: actions/checkout@v4
 
       - name: Setup Node.js
+        if: steps.guard.outputs.skip != 'true'
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: 'npm'
 
       - name: Install dependencies
+        if: steps.guard.outputs.skip != 'true'
         run: npm ci --prefer-offline --no-audit --ignore-scripts
 
       - name: Run MMA Sync
+        if: steps.guard.outputs.skip != 'true'
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           MMA_LOGIN: ${{ secrets.MMA_LOGIN }}
