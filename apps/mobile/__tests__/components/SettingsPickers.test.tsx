@@ -38,7 +38,7 @@ describe('Settings pickers', () => {
   });
 
   it('reads version and build from the native build', () => {
-    expect(APP_VERSION).toBe('1.3.5');
-    expect(APP_VERSION_LABEL).toBe('1.3.5 (9)');
+    expect(APP_VERSION).toBe('1.3.6');
+    expect(APP_VERSION_LABEL).toBe('1.3.6 (10)');
   });
 });

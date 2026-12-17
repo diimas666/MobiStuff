@@ -8,8 +8,8 @@
  * FALLBACK_* потрібні лише якщо нативний модуль ще не злінкований
  * (наприклад, забули `pod install`) або в Jest.
  */
-const FALLBACK_VERSION = '1.3.5';
-const FALLBACK_BUILD = '9';
+const FALLBACK_VERSION = '1.3.6';
+const FALLBACK_BUILD = '10';
 
 type NativeVersion = { version: string; build: string };
 
