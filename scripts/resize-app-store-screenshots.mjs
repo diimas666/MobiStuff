@@ -125,16 +125,31 @@ async function exportScreenshot(
   }
 }
 
+/**
+ * Вхідні файли:
+ *   01-home.png, 02-categories.png …     — iPhone (знято на симуляторі 6.9")
+ *   ipad-01-home.png …                   — iPad (знято на симуляторі iPad Pro 13")
+ * Ім'я файлу (без префікса ipad-) стає ім'ям у папках UPLOAD-*.
+ * Старі файли «Simulator_Screenshot…» теж підтримуються (мітки з LABELS).
+ * Якщо iPad-знімків немає, у слот iPad ідуть iPhone-знімки з полями.
+ */
 async function main() {
   const inputDir = resolveInputDir();
-  const files = fs
+  const pngs = fs
     .readdirSync(inputDir)
-    .filter(file => file.endsWith('.png') && file.includes('Simulator_Screenshot'))
+    .filter(file => file.toLowerCase().endsWith('.png'))
     .sort();
 
-  if (files.length === 0) {
+  if (pngs.length === 0) {
     throw new Error(`Нет PNG-скриншотов в ${inputDir}`);
   }
+
+  const ipadFiles = pngs.filter(file => file.startsWith('ipad-'));
+  const phoneFiles = pngs.filter(file => !file.startsWith('ipad-'));
+  const labelFor = (file, index) =>
+    file.includes('Simulator_Screenshot')
+      ? (LABELS[index] ?? `${String(index + 1).padStart(2, '0')}-screen`)
+      : path.basename(file, '.png').replace(/^ipad-/, '');
 
   if (fs.existsSync(OUTPUT_BASE)) {
     fs.rmSync(OUTPUT_BASE, { recursive: true, force: true });
@@ -144,11 +159,15 @@ async function main() {
     fs.mkdirSync(path.join(OUTPUT_BASE, set.folder), { recursive: true });
   }
 
-  for (const [index, file] of files.entries()) {
-    const label = LABELS[index] ?? `${String(index + 1).padStart(2, '0')}-screen`;
+  for (const [index, file] of phoneFiles.entries()) {
+    const label = labelFor(file, index);
     const inputPath = path.join(inputDir, file);
 
     for (const set of UPLOAD_SETS) {
+      const isIpad = set.folder.includes('iPad');
+      if (isIpad && ipadFiles.length > 0) {
+        continue;
+      }
       const outputPath = path.join(OUTPUT_BASE, set.folder, `${label}.png`);
       await exportScreenshot(
         inputPath,
@@ -156,19 +175,35 @@ async function main() {
         set.width,
         set.height,
         set.orientation,
-        set.folder.includes('iPad') ? 'contain' : 'cover',
+        isIpad ? 'contain' : 'cover',
       );
     }
 
     console.log(`✓ ${label}`);
   }
 
+  for (const [index, file] of ipadFiles.entries()) {
+    const label = labelFor(file, index);
+    for (const set of UPLOAD_SETS.filter(s => s.folder.includes('iPad'))) {
+      await exportScreenshot(
+        path.join(inputDir, file),
+        path.join(OUTPUT_BASE, set.folder, `${label}.png`),
+        set.width,
+        set.height,
+        set.orientation,
+        'cover',
+      );
+    }
+    console.log(`✓ iPad ${label}`);
+  }
+
+  const files = pngs;
   const readme = `# Скриншоты для App Store Connect
 
 ## Важно
 - Загружайте файлы **только из одной папки UPLOAD-*** за раз.
 - **Портрет** и **альбом** — это разные слоты. Не смешивайте.
-- Не загружайте исходники из app-store-screenshots-source/ (473×1024) — App Store их отклонит.
+- Не загружайте исходники из app-store-screenshots-source/ — загружайте только из папок UPLOAD-*.
 
 ## Куда загружать
 

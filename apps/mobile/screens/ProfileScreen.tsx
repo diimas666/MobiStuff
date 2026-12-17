@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { Linking, ScrollView, Text, View } from 'react-native';
+import { Linking, Platform, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { CompositeNavigationProp } from '@react-navigation/native';
@@ -7,6 +7,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ListGroup, ListRow } from '../components/ui/ListGroup';
 import { Screen } from '../components/Screen';
 import { spacing } from '../constants/theme';
+import { APP_VERSION_LABEL } from '../constants/appVersion';
 import { useNotifications } from '../context/NotificationsContext';
 import { useOrders } from '../context/OrdersContext';
 import { useFavorites } from '../context/FavoritesContext';
@@ -140,7 +141,9 @@ export function ProfileScreen() {
           <ListRow icon="star" iconColor="#FFCC00" label="Оцінити застосунок" onPress={() => void Linking.openURL(APP_STORE_REVIEW_URL)} />
         </ListGroup>
 
-        <Text style={styles.version}>MobiStuff для iPhone</Text>
+        <Text style={styles.version}>
+          MobiStuff для {Platform.OS === 'ios' ? 'iPhone' : 'Android'} · версія {APP_VERSION_LABEL}
+        </Text>
       </ScrollView>
     </Screen>
   );

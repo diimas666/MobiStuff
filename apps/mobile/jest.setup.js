@@ -43,3 +43,11 @@ jest.mock('./lib/networkMonitor', () => ({
   })),
   loadNetInfoModule: jest.fn(() => null),
 }));
+
+jest.mock('react-native-device-info', () => ({
+  __esModule: true,
+  default: {
+    getVersion: jest.fn(() => '1.3.6'),
+    getBuildNumber: jest.fn(() => '10'),
+  },
+}));
