@@ -32,11 +32,8 @@ import type {
 import { invalidateCache } from '../services/apiCache';
 import { clearStoredNotifications } from '../services/notificationsStorage';
 import { useThemedStyles } from '../hooks/useThemedStyles';
-import {
-  APP_VERSION,
-  type AppLanguage,
-  type ThemeMode,
-} from '../types/settings';
+import { APP_VERSION_LABEL } from '../constants/appVersion';
+import type { AppLanguage, ThemeMode } from '../types/settings';
 
 type NavigationProp = CompositeNavigationProp<
   NativeStackNavigationProp<ProfileStackParamList, 'Settings'>,
@@ -233,9 +230,6 @@ export function SettingsScreen() {
             value={settings.theme}
             onChange={handleThemeChange}
           />
-        </View>
-
-        <View style={styles.group}>
           <SettingLanguageRow
             value={settings.language}
             onChange={handleLanguageChange}
@@ -346,8 +340,8 @@ export function SettingsScreen() {
           <SettingLinkRow
             icon="phone-portrait-outline"
             label="Версія додатку"
-            value={APP_VERSION}
-            onPress={() => showToast(`MobiStuff v${APP_VERSION}`, 'info')}
+            value={APP_VERSION_LABEL}
+            onPress={() => showToast(`MobiStuff ${APP_VERSION_LABEL}`, 'info')}
           />
         </View>
 

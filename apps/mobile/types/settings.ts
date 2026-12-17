@@ -23,18 +23,22 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   hapticFeedback: true,
 };
 
-export const THEME_MODE_OPTIONS: Array<{ id: ThemeMode; label: string }> = [
-  { id: 'light', label: 'Світла' },
-  { id: 'dark', label: 'Темна' },
+export const THEME_MODE_OPTIONS: Array<{
+  id: ThemeMode;
+  label: string;
+  hint: string;
+}> = [
+  { id: 'light', label: 'Світла', hint: 'Світлий фон, як на сайті' },
+  { id: 'dark', label: 'Темна', hint: 'Менше втомлює очі ввечері' },
 ];
 
 export const LANGUAGE_OPTIONS: Array<{
   id: AppLanguage;
   label: string;
+  hint: string;
+  flag: string;
   available: boolean;
 }> = [
-  { id: 'uk', label: 'Українська', available: true },
-  { id: 'en', label: 'English', available: false },
+  { id: 'uk', label: 'Українська', hint: 'Ukrainian', flag: '🇺🇦', available: true },
+  { id: 'en', label: 'English', hint: 'Англійська', flag: '🇬🇧', available: false },
 ];
-
-export const APP_VERSION = '1.0.0';
