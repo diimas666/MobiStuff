@@ -1,5 +1,5 @@
 /** Версія застосунку (синхронно з MARKETING_VERSION у Xcode) */
-export const APP_VERSION = '1.3.4';
+export const APP_VERSION = '1.3.5';
 export const APP_STORE_URL = 'https://apps.apple.com/app/id6785212528';
 
 /** -1 / 0 / 1 */
