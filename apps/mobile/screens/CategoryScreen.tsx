@@ -4,8 +4,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { FlashList } from '@shopify/flash-list';
 import {
-  ActivityIndicator,
   Dimensions,
+  ScrollView,
   Pressable,
   StyleSheet,
   Text,
@@ -16,7 +16,7 @@ import { useMyPhone } from '../context/MyPhoneContext';
 import { compatModels, compatibleWith } from '../utils/phoneCompat';
 import { ErrorState } from '../components/ErrorState';
 import { OfflineState } from '../components/OfflineState';
-import { LoadingState } from '../components/LoadingState';
+import { CategoryProductsSkeleton, ProductGridSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { Screen } from '../components/Screen';
 import { CategoryBanner } from '../components/category/CategoryBanner';
 import { CategoryFilterBar } from '../components/category/CategoryFilterBar';
@@ -132,6 +132,10 @@ export function CategoryScreen({ route, navigation }: Props) {
     listFooter: {
       paddingVertical: 20,
       alignItems: 'center',
+    },
+    listFooterLoading: {
+      paddingHorizontal: GRID_GAP / 2,
+      paddingBottom: 20,
     },
     empty: {
       alignItems: 'center',
@@ -327,9 +331,10 @@ export function CategoryScreen({ route, navigation }: Props) {
       return <View style={styles.listFooter} />;
     }
 
+    // Довантаження сторінки: ряд карток-скелетонів замість спінера
     return (
-      <View style={styles.listFooter}>
-        <ActivityIndicator color={colors.priceLight} />
+      <View style={styles.listFooterLoading}>
+        <ProductGridSkeleton count={2} cardWidth={GRID_CARD_WIDTH} />
       </View>
     );
   }, [isLoadingMore]);
@@ -360,7 +365,16 @@ export function CategoryScreen({ route, navigation }: Props) {
       {isOffline && displayedProducts.length === 0 ? (
         <OfflineState onRetry={retry} />
       ) : isLoading && displayedProducts.length === 0 ? (
-        <LoadingState label="Завантаження товарів..." />
+        <ScrollView scrollEnabled={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+          <CategoryBanner
+            category={category}
+            subtitle={bannerSubtitle}
+            onBack={() => navigation.goBack()}
+          />
+          <View style={styles.headerBody}>
+            <CategoryProductsSkeleton withChips={catalogSubcategories.length > 0} />
+          </View>
+        </ScrollView>
       ) : error && products.length === 0 ? (
         <ErrorState message={error} onRetry={retry} />
       ) : (

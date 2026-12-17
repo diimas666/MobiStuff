@@ -4,7 +4,7 @@ import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import { ScrollView, StyleSheet } from 'react-native';
-import { LoadingState } from '../components/LoadingState';
+import { HomeContentSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { ErrorState } from '../components/ErrorState';
 import { OfflineState } from '../components/OfflineState';
 import { Screen } from '../components/Screen';
@@ -127,7 +127,12 @@ export function HomeScreen() {
       {isOffline && !hasData ? (
         <OfflineState onRetry={retry} />
       ) : isLoading && !hasData ? (
-        <LoadingState />
+        // Шапку і пошук показуємо одразу — вони не залежать від даних, а решту закриває скелетон
+        <ScrollView scrollEnabled={false} showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+          <HomeHeader onCartPress={() => navigation.navigate('Cart')} />
+          <HomeSearchBar onProductPress={openProduct} />
+          <HomeContentSkeleton />
+        </ScrollView>
       ) : error && !hasData ? (
         <ErrorState message={error} onRetry={retry} />
       ) : (

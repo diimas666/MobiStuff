@@ -11,7 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { LoadingState } from '../components/LoadingState';
+import { PageSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { BackButton } from '../components/navigation/BackButton';
 import { SettingLanguageRow } from '../components/settings/SettingLanguageRow';
 import { SettingLinkRow } from '../components/settings/SettingLinkRow';
@@ -199,7 +199,7 @@ export function SettingsScreen() {
         <View style={styles.loadingHeader}>
           <BackButton onPress={() => navigation.goBack()} />
         </View>
-        <LoadingState label="Завантаження налаштувань..." />
+        <PageSkeleton content="group" label="Завантаження налаштувань" />
       </Screen>
     );
   }

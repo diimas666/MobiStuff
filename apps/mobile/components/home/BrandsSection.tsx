@@ -1,5 +1,6 @@
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SectionHeader } from '../ui/SectionHeader';
+import { BrandsRowSkeleton } from '../skeleton/ScreenSkeletons';
 import type { BrandItem } from '../../types/brand';
 import { useThemedStyles } from '../../hooks/useThemedStyles';
 
@@ -50,19 +51,13 @@ export function BrandsSection({ items, isLoading, onBrandPress }: Props) {
       textAlign: 'center',
       marginTop: 2,
     },
-    loader: {
-      paddingVertical: 24,
-      alignItems: 'center',
-    },
   }));
 
   if (isLoading) {
     return (
       <View style={styles.section}>
         <SectionHeader title="Бренди" subtitle="Перевірені виробники, офіційний товар." />
-        <View style={styles.loader}>
-          <ActivityIndicator />
-        </View>
+        <BrandsRowSkeleton />
       </View>
     );
   }

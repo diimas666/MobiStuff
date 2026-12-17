@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { LoadingState } from '../components/LoadingState';
+import { ListSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { BackButton } from '../components/navigation/BackButton';
 import { NotificationListItem } from '../components/notification/NotificationListItem';
 import { Screen } from '../components/Screen';
@@ -199,7 +199,7 @@ export function NotificationsScreen() {
         </View>
 
         {!isHydrated ? (
-          <LoadingState label="Завантаження повідомлень..." />
+          <ListSkeleton count={4} label="Завантаження повідомлень" />
         ) : items.length === 0 ? (
           <View style={styles.emptyCard}>
             <View style={styles.emptyIcon}>

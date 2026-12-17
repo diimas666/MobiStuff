@@ -16,7 +16,7 @@ import {
 } from '../components/checkout/CheckoutAutocompleteField';
 import { CheckoutField } from '../components/checkout/CheckoutField';
 import { DeliveryAddressCard } from '../components/delivery/DeliveryAddressCard';
-import { LoadingState } from '../components/LoadingState';
+import { PageSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { BackButton } from '../components/navigation/BackButton';
 import { Screen } from '../components/Screen';
 import { radius, spacing } from '../constants/theme';
@@ -270,7 +270,7 @@ export function DeliveryAddressesScreen() {
         <View style={styles.loadingHeader}>
           <BackButton onPress={() => navigation.goBack()} />
         </View>
-        <LoadingState label="Завантаження адрес..." />
+        <PageSkeleton content="list" label="Завантаження адрес" />
       </Screen>
     );
   }

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
   Image,
   Linking,
   Pressable,
@@ -14,6 +13,7 @@ import { BrandCategoryFilterSheet } from '../components/brand/BrandCategoryFilte
 import { AppTabBar } from '../components/navigation/AppTabBar';
 import { BackButton } from '../components/navigation/BackButton';
 import { RelatedProductCard } from '../components/product/RelatedProductCard';
+import { ProductRowSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { Screen } from '../components/Screen';
 import { baseUrl } from '../config/api';
 import { radius, spacing } from '../constants/theme';
@@ -153,10 +153,6 @@ export function BrandScreen({ route, navigation }: Props) {
     productsRow: {
       gap: 12,
       paddingRight: 4,
-    },
-    loader: {
-      paddingVertical: 24,
-      alignItems: 'center',
     },
     emptyText: {
       fontSize: 14,
@@ -321,9 +317,7 @@ export function BrandScreen({ route, navigation }: Props) {
             ) : null}
 
             {isLoadingProducts ? (
-              <View style={styles.loader}>
-                <ActivityIndicator color={colors.textOnDark} />
-              </View>
+              <ProductRowSkeleton count={3} />
             ) : visibleProducts.length > 0 ? (
               <ScrollView
                 horizontal

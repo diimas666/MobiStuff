@@ -10,7 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { LoadingState } from '../components/LoadingState';
+import { PageSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { BackButton } from '../components/navigation/BackButton';
 import { RelatedProductCard } from '../components/product/RelatedProductCard';
 import { Screen } from '../components/Screen';
@@ -209,7 +209,7 @@ export function ViewedProductsScreen() {
         <View style={styles.loadingHeader}>
           <BackButton onPress={() => navigation.goBack()} />
         </View>
-        <LoadingState label="Завантаження історії..." />
+        <PageSkeleton content="grid" label="Завантаження історії" />
       </Screen>
     );
   }
