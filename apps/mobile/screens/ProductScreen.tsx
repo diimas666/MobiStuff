@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { ErrorState } from '../components/ErrorState';
-import { LoadingState } from '../components/LoadingState';
+import { ProductDetailSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { OfflineState } from '../components/OfflineState';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductPerks } from '../components/product/ProductPerks';
@@ -212,7 +212,7 @@ export function ProductScreen({ route, navigation }: Props) {
       {showBlockingLoader && isOffline && !product ? (
         <OfflineState onRetry={retry} />
       ) : showBlockingLoader ? (
-        <LoadingState />
+        <ProductDetailSkeleton preview={preview} />
       ) : error && !product ? (
         <ErrorState
           message={error ?? 'Товар не знайдено'}

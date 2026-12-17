@@ -5,7 +5,7 @@ import { useCallback } from 'react';
 import { Text, View } from 'react-native';
 import { ErrorState } from '../components/ErrorState';
 import { OfflineState } from '../components/OfflineState';
-import { LoadingState } from '../components/LoadingState';
+import { CategoryListSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { Screen } from '../components/Screen';
 import { CategoryListItem } from '../components/categories/CategoryListItem';
 import { HomeSearchBar } from '../components/home/HomeSearchBar';
@@ -75,7 +75,10 @@ export function CategoriesScreen() {
       {isOffline && categories.length === 0 ? (
         <OfflineState onRetry={retry} />
       ) : isLoading && categories.length === 0 ? (
-        <LoadingState label="Завантаження категорій..." />
+        <View style={styles.list}>
+          {listHeader()}
+          <CategoryListSkeleton />
+        </View>
       ) : error && categories.length === 0 ? (
         <ErrorState message={error} onRetry={retry} />
       ) : (

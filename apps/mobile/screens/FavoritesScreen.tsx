@@ -8,7 +8,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { FlashList } from '@shopify/flash-list';
 import { useCallback, useMemo } from 'react';
 import { Dimensions, StatusBar, StyleSheet, Text, View } from 'react-native';
-import { LoadingState } from '../components/LoadingState';
+import { PageSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { Screen } from '../components/Screen';
 import { FavoritesEmptyState } from '../components/favorites/FavoritesEmptyState';
 import { BackButton } from '../components/navigation/BackButton';
@@ -245,7 +245,7 @@ export function FavoritesScreen() {
             <BackButton onPress={handleBack} />
           </View>
         ) : null}
-        <LoadingState label="Завантаження обраного..." />
+        <PageSkeleton content="grid" label="Завантаження обраного" />
       </Screen>
     );
   }

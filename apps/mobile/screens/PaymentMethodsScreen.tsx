@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { LoadingState } from '../components/LoadingState';
+import { PageSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { BackButton } from '../components/navigation/BackButton';
 import { PaymentMethodOptionCard } from '../components/payment/PaymentMethodOptionCard';
 import { Screen } from '../components/Screen';
@@ -110,7 +110,7 @@ export function PaymentMethodsScreen() {
         <View style={styles.loadingHeader}>
           <BackButton onPress={() => navigation.goBack()} />
         </View>
-        <LoadingState label="Завантаження способів оплати..." />
+        <PageSkeleton content="list" label="Завантаження способів оплати" />
       </Screen>
     );
   }

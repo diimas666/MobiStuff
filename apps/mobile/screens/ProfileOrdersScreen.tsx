@@ -9,7 +9,7 @@ import {
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import Ionicons from 'react-native-vector-icons/Ionicons';
-import { LoadingState } from '../components/LoadingState';
+import { ListSkeleton } from '../components/skeleton/ScreenSkeletons';
 import { ProfileOrderCard } from '../components/profile/ProfileOrderCard';
 import { RestoreOrdersCard } from '../components/profile/RestoreOrdersCard';
 import { BackButton } from '../components/navigation/BackButton';
@@ -255,7 +255,7 @@ export function ProfileOrdersScreen() {
 
         <View style={styles.section}>
           {!isHydrated ? (
-            <LoadingState label="Завантаження замовлень..." />
+            <ListSkeleton count={3} leading="none" label="Завантаження замовлень" />
           ) : orders.length === 0 ? (
             <View style={styles.emptyState}>
               <View style={styles.emptyIcon}>
