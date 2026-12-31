@@ -55,7 +55,7 @@ export default function DropshipFields({ value, onChange, dropTotal }: { value: 
         клієнту від нашого ФОП, без наших цін і реклами. <b className="text-ink">У кроках 1 і 2 вкажіть дані клієнта</b>, а тут — свої.
       </p>
 
-      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div>
           <label htmlFor={`${id}-name`} className="field-label">Від кого (ваше ім’я або магазин)</label>
           <input id={`${id}-name`} value={value.sellerName} onChange={(e) => set({ sellerName: e.target.value })} maxLength={80} placeholder="Андрій, GadgetShop" className="field" />
