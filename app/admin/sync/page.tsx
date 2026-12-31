@@ -1,7 +1,44 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 import AdminWrapper from '@/components/AdminWrapper';
+
+function RunSyncButton() {
+  const [state, setState] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  const [error, setError] = useState('');
+
+  async function run() {
+    setState('loading');
+    setError('');
+    try {
+      const res = await fetch('/api/cron/sync-mma', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Помилка ${res.status}`);
+      setState('ok');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Помилка');
+      setState('error');
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        onClick={run}
+        disabled={state === 'loading'}
+        className="btn-ghost h-11 px-4 disabled:opacity-50"
+      >
+        {state === 'loading' ? 'Запускаю…' : 'Запустити зараз'}
+      </button>
+      {state === 'ok' && (
+        <span className="text-green-700">Запущено, підсумок прийде в Telegram за кілька хвилин</span>
+      )}
+      {state === 'error' && <span className="text-red-600">{error}</span>}
+    </div>
+  );
+}
 
 const MARKUP_RULES = [
   {
@@ -157,22 +194,15 @@ MMA_USD_RATE=42  # лише запасний курс, якщо MMA і НБУ н
 # MMA_CATEGORY_SLUG=category-mishi`}</pre>
         </div>
 
-        <div className="border rounded-xl p-5 space-y-2 text-sm text-gray-700">
-          <h2 className="font-semibold text-base">Як часто запускати</h2>
-          <ul className="list-disc pl-5 space-y-1">
-            <li>
-              <strong>Раз на день</strong> — якщо важливі актуальні ціни та
-              наявність
-            </li>
-            <li>
-              <strong>Раз на 3 дні</strong> — достатньо для стабільного
-              асортименту
-            </li>
-          </ul>
-          <p className="text-gray-500 text-xs pt-1">
-            Запускайте локально в терміналі. Кнопки синхронізації в адмінці
-            немає — тільки ця інструкція.
+        <div className="border rounded-xl p-5 space-y-3 text-sm text-gray-700">
+          <h2 className="font-semibold text-base">Автоматичний запуск</h2>
+          <p>
+            Щодня о <strong>06:00 за Києвом</strong>, до перших замовлень. Ціни
+            й наявність оновлюються для всіх товарів щодня, повні картки (опис,
+            фото, бренд) — порціями раз на тиждень, тому синхронізація займає
+            кілька хвилин. Підсумок приходить у Telegram.
           </p>
+          <RunSyncButton />
         </div>
       </div>
     </AdminWrapper>
