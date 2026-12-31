@@ -48,7 +48,7 @@ export default function PriceListExport({ categories }: { categories: PriceListC
         <a href={csv} className={card} download>
           <FileSpreadsheet className="h-9 w-9 text-accent" strokeWidth={1.5} />
           <h3 className="mt-5 text-[19px] font-semibold">Excel</h3>
-          <p className="mt-1 flex-1 text-[14px] text-ink-2">Таблиця з цінами сайту, дроп-цінами, фото й посиланнями. Відкривається в Excel і Google Таблицях.</p>
+          <p className="mt-1 flex-1 text-[14px] text-ink-2">Таблиця з цінами сайту, дроп-цінами, описами, фото й посиланнями. Відкривається в Excel і Google Таблицях.</p>
           <span className="link-more mt-4 text-[15px]">Завантажити .csv</span>
         </a>
         <div className={card}>

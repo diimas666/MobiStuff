@@ -6,7 +6,9 @@ import NovaPoshtaDelivery, { type NovaPoshtaSelection } from '@/components/NovaP
 import CheckoutConsentCheckbox from '@/components/CheckoutConsentCheckbox';
 import PaymentRulesNote from '@/components/PaymentRulesNote';
 import ProductImage from '@/components/ProductImage';
-import { AlertCircle, ChevronLeft, CreditCard, Loader2, Lock, Wallet } from 'lucide-react';
+import DropshipFields, { EMPTY_DROPSHIP, dropshipPayload, validateDropship, type DropshipValue } from '@/components/DropshipFields';
+import { DROP_SERVICE_PERCENT, dropPrice } from '@/data/partnerTerms';
+import { AlertCircle, ChevronLeft, CreditCard, Loader2, Lock, PackageCheck, Wallet } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { policyTexts } from '@/data/storePolicies';
@@ -18,6 +20,8 @@ import { trackBeginCheckout } from '@/lib/analytics';
 import { formatPrice, plural, productForms } from '@/lib/format';
 
 const inputClass = 'field';
+/** Ім'я й телефон дропшипера — щоб не вводити щоразу (номер картки не зберігаємо) */
+const SELLER_KEY = 'ms_drop_seller';
 
 function Step({ n, title, hint, children }: { n: number; title: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -41,6 +45,21 @@ export default function CheckoutPage() {
   const router = useRouter();
   const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
   const [promo, setPromo] = useState<AppliedPromo | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState('cod');
+  const isDrop = paymentMethod === 'drop';
+  const dropTotal = cart.reduce((sum, item) => sum + dropPrice(item.price) * item.quantity, 0);
+  const [drop, setDrop] = useState<DropshipValue>(EMPTY_DROPSHIP);
+
+  // Прийшов зі сторінки дропшипінгу — одразу вибираємо цей спосіб
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('ms_drop') === '1') setPaymentMethod('drop');
+      const saved = JSON.parse(localStorage.getItem(SELLER_KEY) || 'null');
+      if (saved) setDrop((d) => ({ ...d, sellerName: String(saved.name ?? ''), sellerPhone: String(saved.phone ?? '') }));
+    } catch {
+      // сховище недоступне або пошкоджене — заповнить вручну
+    }
+  }, []);
 
   // Промокод з нагадування про кошик — застосовуємо автоматично
   useEffect(() => {
@@ -69,7 +88,8 @@ export default function CheckoutPage() {
   }, []);
   const afterPromo = subtotal - (promo?.discount ?? 0);
   const pointsAmount = usePoints && points ? Math.min(points.balance, Math.floor((afterPromo * maxPointsPercent) / 100)) : 0;
-  const total = afterPromo - pointsAmount;
+  // Промокоди й бали з дроп-цінами не поєднуються
+  const total = isDrop ? dropTotal : afterPromo - pointsAmount;
   const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0);
   const [isLoading, setIsLoading] = useState(false);
   const orderCompletedRef = useRef(false);
@@ -82,7 +102,9 @@ export default function CheckoutPage() {
   const [email, setEmail] = useState('');
 
   // Зберігаємо кошик, щойно покупець вказав контакт, — щоб нагадати, якщо щось завадить
+  // У дропшипінгу тут телефон чужого клієнта — йому нагадувань не шлемо
   useEffect(() => {
+    if (isDrop) return;
     const digits = phone.replace(/\D/g, '');
     const okPhone = digits.length >= 10;
     const okEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -95,16 +117,15 @@ export default function CheckoutPage() {
       }).catch(() => {});
     }, 1500);
     return () => window.clearTimeout(t);
-  }, [phone, email, name, cart]);
+  }, [phone, email, name, cart, isDrop]);
   const [comment, setComment] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('cod');
   const [personalDataConsent, setPersonalDataConsent] = useState(false);
   const [consentError, setConsentError] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const errorRef = useRef<HTMLDivElement>(null);
   const { cardOnlyFrom: CARD_ONLY_FROM, freeDeliveryFrom } = useStoreSettings();
   const storePolicies = policyTexts(freeDeliveryFrom, CARD_ONLY_FROM);
-  const cardOnlyRequired = total >= CARD_ONLY_FROM;
+  const cardOnlyRequired = afterPromo - pointsAmount >= CARD_ONLY_FROM;
 
   const [delivery, setDelivery] = useState<NovaPoshtaSelection>({
     cityRef: '',
@@ -120,7 +141,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     if (cardOnlyRequired) {
-      setPaymentMethod('card');
+      setPaymentMethod((m) => (m === 'cod' ? 'card' : m));
     }
   }, [cardOnlyRequired]);
 
@@ -150,13 +171,16 @@ export default function CheckoutPage() {
       return fail('Оберіть місто та відділення Нової Пошти.');
     }
 
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!isDrop && email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return fail('Перевірте email — схоже, в адресі помилка.');
     }
 
-    if (cardOnlyRequired && paymentMethod !== 'card') {
+    if (cardOnlyRequired && paymentMethod === 'cod') {
       return fail(storePolicies.cardOnly);
     }
+
+    const dropError = isDrop ? validateDropship(drop, dropTotal) : null;
+    if (dropError) return fail(dropError);
 
     if (!personalDataConsent) {
       setConsentError(true);
@@ -170,15 +194,14 @@ export default function CheckoutPage() {
       name,
       lastName,
       phone: normalizedPhone,
-      email,
+      email: isDrop ? '' : email,
       comment,
-      paymentMethod,
+      paymentMethod: isDrop ? 'card' : paymentMethod,
       city: delivery.cityLabel,
       cityRef: delivery.cityRef,
       warehouse: delivery.warehouse,
       total,
-      promoCode: promo?.code,
-      usePoints: pointsAmount || undefined,
+      ...(isDrop ? {} : { promoCode: promo?.code, usePoints: pointsAmount || undefined }),
       items: cart,
       createdAt: new Date().toISOString(),
       utm: (() => {
@@ -194,7 +217,7 @@ export default function CheckoutPage() {
       const res = await fetch('/api/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(order),
+        body: JSON.stringify(isDrop ? { ...order, partner: dropshipPayload(drop) } : order),
       });
 
       const data = await res.json().catch(() => ({}));
@@ -203,8 +226,14 @@ export default function CheckoutPage() {
         setOrderCompleted(true);
         localStorage.setItem(
           'lastOrder',
-          JSON.stringify({ ...order, orderId: data.orderId, total: data.total ?? order.total, paymentMethod: data.paymentMethod ?? order.paymentMethod })
+          JSON.stringify({
+            ...order, orderId: data.orderId, total: data.total ?? order.total, paymentMethod: data.paymentMethod ?? order.paymentMethod,
+            ...(isDrop ? { drop: { codAmount: data.partner?.codAmount ?? 0, payVia: drop.payVia } } : {}),
+          })
         );
+        if (isDrop) {
+          localStorage.setItem(SELLER_KEY, JSON.stringify({ name: drop.sellerName.trim(), phone: drop.sellerPhone }));
+        }
         clearCart();
         router.replace('/thank-you');
       } else {
@@ -239,7 +268,7 @@ export default function CheckoutPage() {
 
       <form onSubmit={handleSubmit} noValidate={false} className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-10">
         <div className="min-w-0 space-y-4">
-          <Step n={1} title="Контактні дані" hint="Зателефонуємо, щоб підтвердити замовлення.">
+          <Step n={1} title={isDrop ? 'Отримувач — ваш клієнт' : 'Контактні дані'} hint={isDrop ? 'Кому відправити посилку. Ваші дані — у кроці 3.' : 'Зателефонуємо, щоб підтвердити замовлення.'}>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="co-name" className="field-label">Ім’я</label>
@@ -266,12 +295,12 @@ export default function CheckoutPage() {
                   placeholder="099 123 45 67"
                   className={inputClass}
                 />
-                <p className="mt-1.5 text-[12px] text-ink-3">Якщо оформлення перерветься — нагадаємо про кошик.</p>
+                {!isDrop && <p className="mt-1.5 text-[12px] text-ink-3">Якщо оформлення перерветься — нагадаємо про кошик.</p>}
               </div>
-              <div>
+              {!isDrop && <div>
                 <label htmlFor="co-email" className="field-label">Email <span className="text-ink-3">(необов’язково)</span></label>
                 <input id="co-email" type="email" autoComplete="email" inputMode="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} className={inputClass} />
-              </div>
+              </div>}
             </div>
           </Step>
 
@@ -284,13 +313,14 @@ export default function CheckoutPage() {
               {[
                 { value: 'cod', icon: Wallet, title: 'При отриманні', text: cardOnlyRequired ? `Недоступно від ${formatPrice(CARD_ONLY_FROM)}` : 'Огляньте товар і оплатіть у відділенні' },
                 { value: 'card', icon: CreditCard, title: 'Карткою', text: 'Visa / Mastercard, реквізити надішлемо після підтвердження' },
+                { value: 'drop', icon: PackageCheck, title: 'Дропшипінг', text: 'Відправимо вашому клієнту від нашого ФОП, а різницю перекажемо вам на картку' },
               ].map(({ value, icon: Icon, title, text }) => {
                 const disabled = value === 'cod' && cardOnlyRequired;
                 const checked = paymentMethod === value;
                 return (
                   <label
                     key={value}
-                    className={`relative flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${
+                    className={`relative flex cursor-pointer gap-3 rounded-2xl border p-4 transition ${value === 'drop' ? 'sm:col-span-2' : ''} ${
                       checked ? 'border-accent bg-accent-soft ring-1 ring-accent' : 'border-line hover:border-ink-3'
                     } ${disabled ? 'cursor-not-allowed opacity-50' : ''}`}
                   >
@@ -300,7 +330,15 @@ export default function CheckoutPage() {
                       value={value}
                       checked={checked}
                       disabled={disabled}
-                      onChange={() => setPaymentMethod(value)}
+                      onChange={() => {
+                        setPaymentMethod(value);
+                        try {
+                          if (value === 'drop') sessionStorage.setItem('ms_drop', '1');
+                          else sessionStorage.removeItem('ms_drop');
+                        } catch {
+                          // не критично: лише підказка для наступного замовлення
+                        }
+                      }}
                       className="sr-only"
                     />
                     <Icon className="mt-0.5 h-5 w-5 shrink-0" strokeWidth={1.75} />
@@ -312,7 +350,8 @@ export default function CheckoutPage() {
                 );
               })}
             </div>
-            {!cardOnlyRequired && <p className="mt-3 text-[13px] text-ink-2">{storePolicies.codAvailable}.</p>}
+            {isDrop && <DropshipFields value={drop} onChange={setDrop} dropTotal={dropTotal} />}
+            {!cardOnlyRequired && !isDrop && <p className="mt-3 text-[13px] text-ink-2">{storePolicies.codAvailable}.</p>}
 
             <div className="mt-6">
               <label htmlFor="co-comment" className="field-label">Коментар до замовлення <span className="text-ink-3">(необов’язково)</span></label>
@@ -339,16 +378,41 @@ export default function CheckoutPage() {
                     )}
                   </div>
                   <p className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug">{item.title}</p>
-                  <span className="shrink-0 text-[14px] font-medium">{formatPrice(item.price * item.quantity)}</span>
+                  <span className="shrink-0 text-[14px] font-medium">{formatPrice((isDrop ? dropPrice(item.price) : item.price) * item.quantity)}</span>
                 </li>
               ))}
             </ul>
 
-            <div className="mt-5 border-t border-line-soft pt-4">
-              <PromoCodeField total={subtotal} value={promo} onChange={setPromo} />
-            </div>
+            {isDrop ? (
+              <dl className="mt-5 space-y-2 border-t border-line-soft pt-4 text-[14px]">
+                <div className="flex justify-between">
+                  <dt className="text-ink-2">Ціна на сайті</dt>
+                  <dd>{formatPrice(subtotal)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-ink-2">Відправка від нашого ФОП +{DROP_SERVICE_PERCENT}%</dt>
+                  <dd>+{formatPrice(dropTotal - subtotal)}</dd>
+                </div>
+                {!drop.clientPrepaid && Number(drop.price) >= dropTotal && (
+                  <>
+                    <div className="flex justify-between">
+                      <dt className="text-ink-2">Клієнт заплатить</dt>
+                      <dd>{formatPrice(Number(drop.price))}</dd>
+                    </div>
+                    <div className="flex justify-between font-semibold text-accent">
+                      <dt>Ваш заробіток</dt>
+                      <dd>{formatPrice(Number(drop.price) - dropTotal)}</dd>
+                    </div>
+                  </>
+                )}
+              </dl>
+            ) : (
+              <div className="mt-5 border-t border-line-soft pt-4">
+                <PromoCodeField total={subtotal} value={promo} onChange={setPromo} />
+              </div>
+            )}
 
-            {points && (
+            {!isDrop && points && (
               <label className="mt-3 flex cursor-pointer items-center justify-between gap-3 rounded-2xl bg-canvas px-4 py-3 text-[14px]">
                 <span>
                   Списати бали <span className="text-ink-3">(є {points.balance})</span>
@@ -359,13 +423,15 @@ export default function CheckoutPage() {
             )}
 
             <div className="mt-4 flex items-baseline justify-between">
-              <span className="text-[17px] font-semibold">До сплати</span>
+              <span className="text-[17px] font-semibold">{isDrop ? 'Ви платите нам' : 'До сплати'}</span>
               <span className="text-[26px] font-semibold tracking-tight">{formatPrice(total)}</span>
             </div>
 
-            <div className="mt-5">
-              <PaymentRulesNote />
-            </div>
+            {!isDrop && (
+              <div className="mt-5">
+                <PaymentRulesNote />
+              </div>
+            )}
 
             <div className="mt-5">
               <CheckoutConsentCheckbox

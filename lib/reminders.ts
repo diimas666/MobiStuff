@@ -97,6 +97,8 @@ async function requestReviews(stats: { reviewRequests: number }, channels: { sms
   const now = Date.now();
   const orders = await Order.find({
     status: 'completed',
+    // клієнту дропшипера від імені магазину не пишемо
+    'partner.type': { $ne: 'drop' },
     reviewRequestedAt: { $exists: false },
     updatedAt: { $lte: new Date(now - 4 * 864e5), $gte: new Date(now - 10 * 864e5) },
   })

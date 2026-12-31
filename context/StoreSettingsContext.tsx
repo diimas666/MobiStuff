@@ -12,6 +12,8 @@ export type PublicStoreSettings = {
   workingHours: string;
   freeDeliveryFrom: number;
   cardOnlyFrom: number;
+  /** Реквізити для оплати карткою (з адмінки) */
+  cardPaymentDetails?: string;
   announcement: { enabled: boolean; text: string; link: string };
   saleEndsAt?: string;
   cashbackPercent?: number;

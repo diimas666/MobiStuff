@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { randomInt } from 'crypto';
 import dbConnect from '@/lib/dbConnect';
+import { customerOrdersFilter } from '@/lib/customerOrders';
 import Order from '@/app/api/models/Order';
 import OtpCode from '@/app/api/models/OtpCode';
 import { normalizeUkrainianPhone } from '@/lib/phoneUtils';
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
   }
 
   await dbConnect();
-  const hasOrders = await Order.exists({ phone: { $in: [phone, phone.slice(1)] } });
+  const hasOrders = await Order.exists(customerOrdersFilter(phone));
   if (hasOrders) {
     const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
     await OtpCode.deleteMany({ phone });

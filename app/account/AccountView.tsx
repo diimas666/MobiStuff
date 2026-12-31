@@ -10,7 +10,7 @@ import { useStoreSettings } from '@/context/StoreSettingsContext';
 import { formatPrice } from '@/lib/format';
 import { ORDER_STATUS_COLORS, ORDER_STATUS_LABELS, type OrderStatus } from '@/lib/orderStatus';
 
-type Item = { _id: string; handle: string; title: string; image?: string; price: number; quantity: number };
+type Item = { _id: string; handle: string; title: string; image?: string; price: number; sitePrice?: number; quantity: number };
 type Order = { orderId: string; status: OrderStatus; total: number; items: Item[]; createdAt: string; city?: string; warehouse?: string; ttn?: string };
 type Me = { loggedIn: boolean; phone?: string; balance?: number; history?: { at: string; delta: number; reason: string }[]; orders?: Order[] };
 
@@ -92,7 +92,7 @@ function Dashboard({ me, onLogout }: { me: Me; onLogout: () => void }) {
 
   const repeat = (o: Order) => {
     o.items.forEach((i) => {
-      for (let n = 0; n < (i.quantity || 1); n++) addToCart({ ...i, _id: String(i._id) } as never);
+      for (let n = 0; n < (i.quantity || 1); n++) addToCart({ ...i, price: i.sitePrice ?? i.price, _id: String(i._id) } as never);
     });
     toast.success('Товари додано в кошик');
     router.push('/cart');

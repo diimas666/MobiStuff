@@ -39,10 +39,32 @@ const csvCell = (v: unknown) => {
   return /[";]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
+/** Головне фото + решта, без повторів (до 10 — ліміт маркетплейсів) */
+const photosOf = (r: PriceListRow) => [...new Set([r.image, ...r.images])].filter(Boolean).slice(0, 10);
+
+/**
+ * Віддаємо файл частинами: увесь каталог з описами й фото може бути більшим за 4,5 МБ —
+ * це ліміт Vercel на звичайну відповідь, а на потокову він не діє.
+ */
+function streamed(data: string | Uint8Array) {
+  const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
+  const CHUNK = 256 * 1024;
+  let offset = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (offset < bytes.length) {
+        controller.enqueue(bytes.slice(offset, offset + CHUNK));
+        offset += CHUNK;
+      }
+      if (offset >= bytes.length) controller.close();
+    },
+  });
+}
+
 function toCsv(rows: PriceListRow[]) {
-  const head = ['Артикул', 'Назва', 'Бренд', 'Категорія', 'Підкатегорія', 'Ціна на сайті, грн', `Дроп-ціна (+${DROP_SERVICE_PERCENT}%), грн`, 'Наявність', 'Посилання', 'Фото'];
+  const head = ['Артикул', 'Назва', 'Бренд', 'Категорія', 'Підкатегорія', 'Ціна на сайті, грн', `Дроп-ціна (+${DROP_SERVICE_PERCENT}%), грн`, 'Наявність', 'Посилання', 'Фото', 'Усі фото', 'Опис'];
   const lines = rows.map((r) =>
-    [r.id, r.title, r.brand, r.category, r.subcategory, r.price, r.dropPrice, r.inStock ? 'В наявності' : 'Немає', r.url, r.image]
+    [r.id, r.title, r.brand, r.category, r.subcategory, r.price, r.dropPrice, r.inStock ? 'В наявності' : 'Немає', r.url, r.image, photosOf(r).join(', '), r.description.slice(0, 3000)]
       .map(csvCell)
       .join(';')
   );
@@ -64,7 +86,7 @@ function toYml(rows: PriceListRow[], markup: number) {
         <price>${Math.ceil(r.dropPrice * (1 + markup / 100))}</price>
         <currencyId>UAH</currencyId>
         <categoryId>${catId.get(r.categorySlug) ?? 0}</categoryId>
-${[r.image, ...r.images.filter((i) => i !== r.image)].slice(0, 10).map((i) => `        <picture>${esc(i)}</picture>`).join('\n')}
+${photosOf(r).map((i) => `        <picture>${esc(i)}</picture>`).join('\n')}
         <name>${esc(r.title)}</name>
         <vendor>${esc(r.brand || SITE_NAME)}</vendor>
         <vendorCode>${esc(r.id)}</vendorCode>
@@ -115,7 +137,7 @@ export async function GET(req: Request) {
 
   if (format === 'pdf') {
     const pdf = await renderPriceListPdf(rows, { categoryTitle: scope?.title });
-    return new Response(new Uint8Array(pdf), {
+    return new Response(streamed(new Uint8Array(pdf)), {
       headers: {
         'Content-Type': 'application/pdf',
         // inline — на телефоні PDF одразу відкривається, звідти його можна зберегти чи переслати
@@ -126,14 +148,14 @@ export async function GET(req: Request) {
   }
 
   if (format === 'xml') {
-    return new Response(toYml(rows, markup), {
+    return new Response(streamed(toYml(rows, markup)), {
       headers: {
         'Content-Type': 'application/xml; charset=utf-8',
         'Cache-Control': 'public, s-maxage=3600, stale-while-revalidate=86400',
       },
     });
   }
-  return new Response(toCsv(rows), {
+  return new Response(streamed(toCsv(rows)), {
     headers: {
       'Content-Type': 'text/csv; charset=utf-8',
       'Content-Disposition': `attachment; filename="${base}.csv"`,

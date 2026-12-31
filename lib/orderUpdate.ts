@@ -50,7 +50,12 @@ export async function applyOrderUpdate(order: Record<string, any>, body: Record<
   let notified: string[] = [];
   if (body.notify === true && order.status === 'shipped' && order.ttn) {
     notified = await notifyOrderShipped(order).catch(() => []);
-    history.push(notified.length ? `Клієнту надіслано ТТН: ${notified.join(', ')}` : 'ТТН клієнту не надіслано (немає email/SMS-каналу)');
+    const isDrop = order.partner?.type === 'drop';
+    history.push(
+      notified.length
+        ? `${isDrop ? 'Дропшиперу' : 'Клієнту'} надіслано ТТН: ${notified.join(', ')}`
+        : `ТТН ${isDrop ? 'дропшиперу' : 'клієнту'} не надіслано (немає ${isDrop ? 'SMS' : 'email/SMS'}-каналу)`
+    );
   }
 
   // Push у застосунок при зміні статусу (якщо клієнт увімкнув сповіщення)

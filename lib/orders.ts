@@ -7,6 +7,7 @@ import { getStoreSettings } from '@/lib/storeSettings';
 import { checkPromo, PromoError } from '@/lib/promo';
 import { maxRedeemable } from '@/lib/loyalty';
 import { getUsdRate } from '@/lib/adminAnalytics';
+import { formatCard, isValidPayoutCard } from '@/lib/payoutCard';
 import { PARTNER_USD_RATE_FALLBACK, WHOLESALE_MIN_USD, dropPrice, tierForUsd } from '@/data/partnerTerms';
 
 const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -14,21 +15,6 @@ const str = (v: unknown, max = 200) => (typeof v === 'string' ? v.trim().slice(0
 export class OrderValidationError extends Error {}
 
 type RawItem = Record<string, unknown>;
-
-/** Номер картки для виплати дропшиперу: 16 цифр + контрольна сума Луна */
-export function isValidPayoutCard(digits: string) {
-  if (!/^\d{16}$/.test(digits)) return false;
-  let sum = 0;
-  for (let i = 0; i < 16; i++) {
-    let d = Number(digits[15 - i]);
-    if (i % 2 === 1) {
-      d *= 2;
-      if (d > 9) d -= 9;
-    }
-    sum += d;
-  }
-  return sum % 10 === 0;
-}
 
 export type OrderPartner =
   | { type: 'wholesale'; tier: string; tierName: string; discountPercent: number; discount: number; usdRate: number; payVia: 'card' | 'fop' }
@@ -68,7 +54,7 @@ export async function buildOrderFromPayload(data: Record<string, unknown>, verif
     throw new OrderValidationError('Заповніть імʼя, телефон, місто та відділення');
   }
 
-  // Партнерське замовлення з застосунку: опт або дропшипінг
+  // Партнерське замовлення: опт (застосунок) або дропшипінг (сайт і застосунок)
   const rawPartner = data.partner && typeof data.partner === 'object' ? (data.partner as Record<string, unknown>) : null;
   const partnerType = rawPartner && ['wholesale', 'drop'].includes(str(rawPartner.type, 20)) ? (str(rawPartner.type, 20) as 'wholesale' | 'drop') : null;
 
@@ -233,11 +219,12 @@ export async function notifyTelegram(order: BuiltOrder) {
     : p.type === 'wholesale'
       ? [`🤝 ОПТ · рівень «${p.tierName}» −${p.discountPercent}% (−${p.discount} ₴, курс ${p.usdRate})`, `💳 Передоплата: ${payVia}`]
       : [
-          `📦 ДРОПШИПІНГ · дропшипер ${p.sellerName}, ${p.sellerPhone}`,
-          `💳 Дропшипер оплачує дроп-ціну ${order.total} ₴: ${payVia}`,
+          `🧑‍💼 Від кого: ${p.sellerName}, ${p.sellerPhone}`,
+          `1️⃣ Дочекатись оплати від дропшипера: ${order.total} ₴ · ${payVia}`,
+          `2️⃣ Відправити отримувачу від нашого ФОП (ваші +${order.total - p.siteSubtotal} ₴ до ціни сайту)`,
           p.codAmount > 0
-            ? `💵 Накладений платіж для клієнта: ${p.codAmount} ₴ → після отримання переказати на картку ${p.payoutCard}`
-            : '💵 Без накладеного платежу (клієнт оплатив дропшиперу)',
+            ? `💵 Накладений платіж: ${p.codAmount} ₴\n3️⃣ Після отримання переказати дропшиперу ${p.codAmount} ₴ на картку ${formatCard(p.payoutCard ?? '')} (його заробіток ${p.codAmount - order.total} ₴)`
+            : '💵 Без накладеного платежу: клієнт уже оплатив дропшиперу',
           '🙈 У посилку не класти наші ціни та візитки',
         ];
 
@@ -252,7 +239,7 @@ export async function notifyTelegram(order: BuiltOrder) {
     p ? '' : `💳 Оплата: ${order.paymentMethod === 'card' ? 'Карткою' : 'Післяплата'}`,
     order.pointsUsed ? `⭐ Оплачено балами: −${order.pointsUsed} ₴` : '',
     order.promo ? `🏷 Промокод ${order.promo.code}: −${order.promo.discount} ₴` : '',
-    `💰 Всього: ${order.total} ₴`,
+    `💰 ${p?.type === 'drop' ? 'Дроп-ціна' : 'Всього'}: ${order.total} ₴`,
     order.utm ? `📣 Джерело: ${[order.utm.utm_source, order.utm.utm_campaign, order.utm.utm_content].filter(Boolean).join(' / ') || (order.utm.fbclid ? 'Facebook/Instagram' : order.utm.gclid ? 'Google Ads' : order.utm.ttclid ? 'TikTok' : '—')}` : '',
     '',
     '🧾 Товари:',

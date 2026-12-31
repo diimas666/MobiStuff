@@ -19,6 +19,8 @@ type NotifyOrder = {
   warehouse?: string;
   ttn?: string;
   items?: { title?: string; quantity?: number; price?: number }[];
+  lastName?: string;
+  partner?: { type?: string; sellerPhone?: string };
 };
 
 const esc = (v: unknown) =>
@@ -112,6 +114,14 @@ export async function notifyOrderShipped(order: NotifyOrder): Promise<string[]> 
   if (!order.ttn) return [];
   const s = await getStoreSettings();
   const sent: string[] = [];
+
+  // Дропшипінг: ТТН отримує дропшипер. Його клієнту від імені магазину не пишемо
+  if (order.partner?.type === 'drop') {
+    const to = order.partner.sellerPhone;
+    const text = `${SITE_NAME}: дроп-замовлення ${order.orderId} (${[order.name, order.lastName].filter(Boolean).join(' ')}) відправлено. ТТН ${order.ttn}`;
+    if (s.notifyCustomers.sms && to && (await sendSms(to, text))) sent.push('sms');
+    return sent;
+  }
 
   if (s.notifyCustomers.sms && order.phone) {
     const text = `${SITE_NAME}: замовлення ${order.orderId} відправлено Новою Поштою. ТТН ${order.ttn}`;

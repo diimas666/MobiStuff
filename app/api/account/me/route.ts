@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/dbConnect';
 import Order from '@/app/api/models/Order';
 import { currentCustomerPhone } from '@/lib/customerSession';
+import { customerOrdersFilter } from '@/lib/customerOrders';
 import { getBalance } from '@/lib/loyalty';
 import { normalizeOrderStatus } from '@/lib/orderStatus';
 
@@ -10,7 +11,7 @@ export async function GET() {
   const phone = await currentCustomerPhone();
   if (!phone) return NextResponse.json({ loggedIn: false }, { headers: { 'Cache-Control': 'no-store' } });
   await dbConnect();
-  const orders = await Order.find({ phone: { $in: [phone, phone.slice(1)] } })
+  const orders = await Order.find(customerOrdersFilter(phone))
     .sort({ createdAt: -1 })
     .limit(50)
     .select('orderId status total items createdAt city warehouse ttn paymentMethod promo pointsUsed')
