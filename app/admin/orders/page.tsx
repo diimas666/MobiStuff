@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import { Copy, Download, ExternalLink, Phone, Search, Trash2, X } from 'lucide-react';
 import AdminWrapper from '@/components/AdminWrapper';
 import { formatPrice } from '@/lib/format';
+import { formatCard } from '@/lib/payoutCard';
 import {
   ORDER_STATUSES,
   ORDER_STATUS_COLORS,
@@ -44,6 +45,16 @@ interface Order {
   history?: { at: string; text: string }[];
   promo?: { code: string; discount: number };
   quick?: boolean;
+  partner?: {
+    type: 'drop' | 'wholesale';
+    payVia?: 'card' | 'fop';
+    sellerName?: string;
+    sellerPhone?: string;
+    payoutCard?: string;
+    codAmount?: number;
+    tierName?: string;
+    discountPercent?: number;
+  };
 }
 
 const fmtDate = (d: string) =>
@@ -92,13 +103,15 @@ function OrderSheet({ order, onClose, onSaved }: { order: Order; onClose: () => 
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.error || 'Не вдалося зберегти');
       onSaved(d.order);
-      toast.success(d.notified?.length ? `Збережено. Клієнту надіслано ТТН (${d.notified.join(', ')})` : 'Збережено');
+      toast.success(d.notified?.length ? `Збережено. ${drop ? 'Дропшиперу' : 'Клієнту'} надіслано ТТН (${d.notified.join(', ')})` : 'Збережено');
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'Помилка');
     } finally {
       setSaving(false);
     }
   };
+
+  const drop = order.partner?.type === 'drop' ? order.partner : null;
 
   const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => toast.success('Скопійовано'));
 
@@ -117,7 +130,48 @@ function OrderSheet({ order, onClose, onSaved }: { order: Order; onClose: () => 
         </header>
 
         <div className="flex-1 space-y-4 overflow-y-auto p-5">
+          {drop && (
+            <section className="panel p-4 ring-1 ring-accent">
+              <p className="text-[13px] font-semibold text-accent">📦 Дропшипінг · від кого</p>
+              <p className="mt-1 text-[17px] font-semibold">{drop.sellerName}</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <a href={`tel:${drop.sellerPhone}`} className="chip h-9 gap-1.5 text-[14px]">
+                  <Phone className="h-4 w-4" /> {drop.sellerPhone}
+                </a>
+                <button type="button" onClick={() => copy(drop.sellerPhone ?? '')} className="chip h-9 gap-1.5 text-[14px]">
+                  <Copy className="h-4 w-4" /> Копіювати
+                </button>
+              </div>
+              <ol className="mt-4 space-y-2 text-[14px]">
+                <li>
+                  1. Дропшипер платить вам <b>{formatPrice(order.total)}</b> {drop.payVia === 'fop' ? '(виставити рахунок від ФОП)' : '(на картку)'}
+                </li>
+                <li>
+                  2. Відправляєте отримувачу{' '}
+                  {drop.codAmount ? (
+                    <>
+                      з накладеним платежем <b>{formatPrice(drop.codAmount)}</b>
+                    </>
+                  ) : (
+                    'без накладеного платежу: він уже оплатив дропшиперу'
+                  )}
+                </li>
+                {drop.codAmount ? (
+                  <li>
+                    3. Після отримання переказуєте дропшиперу <b>{formatPrice(drop.codAmount)}</b> (його заробіток {formatPrice(drop.codAmount - order.total)})
+                  </li>
+                ) : null}
+              </ol>
+              {drop.payoutCard && (
+                <button type="button" onClick={() => copy(drop.payoutCard ?? '')} className="chip mt-3 h-9 gap-1.5 text-[14px] tabular-nums">
+                  <Copy className="h-4 w-4" /> {formatCard(drop.payoutCard)}
+                </button>
+              )}
+            </section>
+          )}
+
           <section className="panel p-4">
+            {drop && <p className="mb-1 text-[13px] text-ink-3">Отримувач</p>}
             <p className="text-[17px] font-semibold">
               {order.name} {order.lastName}
             </p>
@@ -170,7 +224,11 @@ function OrderSheet({ order, onClose, onSaved }: { order: Order; onClose: () => 
             <p className="text-[14px] text-ink-2">{order.warehouse}</p>
             <button
               type="button"
-              onClick={() => copy(`${order.name} ${order.lastName ?? ''}, ${order.phone}, ${order.city}, ${order.warehouse}`)}
+              onClick={() =>
+                copy(
+                  `${order.name} ${order.lastName ?? ''}, ${order.phone}, ${order.city}, ${order.warehouse}${drop?.codAmount ? `, накладений платіж ${drop.codAmount} грн` : ''}`
+                )
+              }
               className="link-more mt-2 text-[14px]"
             >
               Скопіювати дані для накладної
@@ -215,7 +273,7 @@ function OrderSheet({ order, onClose, onSaved }: { order: Order; onClose: () => 
             {status === 'shipped' && ttn.trim() && (
               <label className="flex items-center gap-3 text-[14px]">
                 <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="h-5 w-5 accent-[#138a47]" />
-                Надіслати клієнту ТТН (SMS / email)
+                {drop ? 'Надіслати дропшиперу ТТН (SMS)' : 'Надіслати клієнту ТТН (SMS / email)'}
               </label>
             )}
             <div>
@@ -293,8 +351,8 @@ export default function OrdersPage() {
     return orders.filter((o) => {
       if (statusFilter !== 'all' && normalizeOrderStatus(o.status) !== statusFilter) return false;
       if (!q) return true;
-      const text = [o.orderId, o.name, o.lastName, o.email, o.city, o.ttn].join(' ').toLowerCase();
-      return text.includes(q) || (qDigits.length >= 3 && (o.phone?.replace(/\D/g, '').includes(qDigits) || Boolean(o.ttn?.includes(qDigits))));
+      const text = [o.orderId, o.name, o.lastName, o.email, o.city, o.ttn, o.partner?.sellerName].join(' ').toLowerCase();
+      return text.includes(q) || (qDigits.length >= 3 && (o.phone?.replace(/\D/g, '').includes(qDigits) || o.partner?.sellerPhone?.replace(/\D/g, '').includes(qDigits) || Boolean(o.ttn?.includes(qDigits))));
     });
   }, [orders, query, statusFilter]);
 
@@ -394,6 +452,11 @@ export default function OrdersPage() {
                         </span>
                         <StatusPill status={status} />
                         {o.quick && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[12px] font-semibold text-amber-800">⚡ 1 клік — передзвонити</span>}
+                        {o.partner && (
+                          <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[12px] font-semibold text-accent">
+                            {o.partner.type === 'drop' ? `📦 Дроп · ${o.partner.sellerName}` : `🤝 Опт −${o.partner.discountPercent}%`}
+                          </span>
+                        )}
                         {o.utm && <span className="text-[12px] text-accent">📣 {sourceLabel(o.utm)}</span>}
                       </span>
                       <span className="mt-0.5 block truncate text-[13px] text-ink-3">

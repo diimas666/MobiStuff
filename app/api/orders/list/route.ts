@@ -3,6 +3,7 @@ import dbConnect from '@/lib/dbConnect';
 import { normalizeOrderStatus } from '@/lib/orderStatus';
 import { normalizeUkrainianPhone } from '@/lib/phoneUtils';
 import Order from '../../models/Order';
+import { customerOrdersFilter } from '@/lib/customerOrders';
 import { verifyOrderAccessToken } from '@/lib/orderAccess';
 
 function toMobileOrder(order: Record<string, unknown>) {
@@ -50,8 +51,7 @@ export async function POST(req: NextRequest) {
     }
 
     await dbConnect();
-    const phoneVariants = [phone, phone.replace(/^\+/, '')];
-    const orders = await Order.find({ phone: { $in: phoneVariants } })
+    const orders = await Order.find(customerOrdersFilter(phone))
       .sort({ createdAt: -1 })
       .limit(100)
       .lean();

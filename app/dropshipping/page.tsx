@@ -4,6 +4,9 @@ import {
   ArrowRight,
   Boxes,
   ChevronRight,
+  FileCode2,
+  FileSpreadsheet,
+  FileText,
   FileCheck2,
   Globe,
   Headset,
@@ -17,7 +20,7 @@ import {
 } from 'lucide-react';
 import { BrandMarquee, Faq, FeatureGrid, SectionHead, StatRow, Steps } from '@/components/partners/PartnerBlocks';
 import DropIncomeCalculator from '@/components/partners/DropIncomeCalculator';
-import PartnerLeadForm from '@/components/partners/PartnerLeadForm';
+import DropOrderLink from '@/components/partners/DropOrderLink';
 import PriceListExport from '@/components/partners/PriceListExport';
 import { catalogCategory } from '@/data/catalogCategory';
 import { DROP_SERVICE_PERCENT, dropPrice } from '@/data/partnerTerms';
@@ -33,8 +36,12 @@ const exampleSell = 749;
 
 const faq = [
   {
+    q: 'Як оформити дроп-замовлення?',
+    a: 'Додайте товар у кошик і в оформленні, у розділі «Оплата», виберіть «Дропшипінг». Вкажіть отримувача й відділення, від кого замовлення та ціну для клієнта. Окрема заявка чи реєстрація не потрібні.',
+  },
+  {
     q: 'Чи потрібно реєструвати ФОП?',
-    a: 'Ні. Усі посилки оформлюємо та відправляємо від нашого ФОП: створюємо ТТН, пакуємо й приймаємо оплату. Вам достатньо знайти покупця та передати нам замовлення.',
+    a: 'Ні. Усі посилки оформлюємо та відправляємо від нашого ФОП: створюємо ТТН, пакуємо й приймаємо оплату. Вам достатньо знайти покупця й оформити замовлення на сайті.',
   },
   {
     q: 'Як формується дроп-ціна?',
@@ -54,7 +61,7 @@ const faq = [
   },
   {
     q: 'Як отримати фото й описи товарів?',
-    a: 'Вивантажте прайс нижче: Excel з фото та посиланнями, PDF для клієнтів або XML-фід, який імпортується в Prom, Rozetka, Хорошоп чи OpenCart і щогодини оновлює ціни та наявність.',
+    a: 'Кнопками вгорі сторінки: Excel з описами, фото та посиланнями, PDF для клієнтів або XML-фід, який імпортується в Prom, Rozetka, Хорошоп чи OpenCart і щогодини оновлює ціни та наявність.',
   },
 ];
 
@@ -97,9 +104,29 @@ export default function DropshippingPage() {
                 <ArrowRight className="h-5 w-5" />
               </a>
               <a href="#export" className="inline-flex items-center gap-1 text-[17px] font-medium text-white/85 hover:text-white">
-                Завантажити прайс
+                Прайс за категоріями
                 <ChevronRight className="h-4 w-4" />
               </a>
+            </div>
+            <div className="rise mt-9" style={{ '--d': '340ms' } as React.CSSProperties}>
+              <p className="text-[14px] text-white/60">Вивантажити всі товари одразу:</p>
+              <div className="mt-3 flex flex-wrap gap-2.5">
+                {[
+                  { icon: <FileSpreadsheet />, label: 'Excel', href: '/api/dropshipping/price-list?format=csv&inStock=1' },
+                  { icon: <FileCode2 />, label: 'XML для Prom і Rozetka', href: '/api/dropshipping/price-list?format=xml&markup=20&inStock=1', file: 'mobistuff-drop.xml' },
+                  { icon: <FileText />, label: 'PDF', href: '/api/dropshipping/price-list?format=pdf&inStock=1', file: 'mobistuff-drop.pdf' },
+                ].map((f) => (
+                  <a
+                    key={f.label}
+                    href={f.href}
+                    download={f.file ?? ''}
+                    className="inline-flex min-h-12 items-center gap-2 rounded-full bg-white/10 px-5 text-[15px] font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20 [&_svg]:h-5 [&_svg]:w-5 [&_svg]:text-accent-bright"
+                  >
+                    {f.icon}
+                    {f.label}
+                  </a>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -137,6 +164,16 @@ export default function DropshippingPage() {
           { value: '14 днів', label: 'на повернення' },
         ]}
       />
+
+      {/* ───── Прайс ───── */}
+      <section id="export" className="scroll-mt-24">
+        <SectionHead
+          eyebrow="Прайс"
+          title="Вивантажте товари у зручному форматі"
+          text={`Ціни сайту та дроп-ціни (+${DROP_SERVICE_PERCENT}%) з фото, описами й посиланнями. Оберіть категорію або забирайте весь каталог.`}
+        />
+        <PriceListExport categories={categories} />
+      </section>
 
       {/* ───── Переваги ───── */}
       <section>
@@ -188,25 +225,15 @@ export default function DropshippingPage() {
 
       {/* ───── Як почати ───── */}
       <section>
-        <SectionHead eyebrow="Як почати" title="Дуже просто!" text="Від заявки до першого продажу — один день." />
+        <SectionHead eyebrow="Як почати" title="Дуже просто!" text="Без заявок і дзвінків: вивантажили товари, продали, оформили замовлення." />
         <Steps
           items={[
-            { title: 'Залиште заявку', text: 'Заповніть форму внизу сторінки. Менеджер підключить вас і пояснить, як передавати замовлення.' },
-            { title: 'Розмістіть товари', text: 'Завантажте прайс в Excel, PDF або XML і виставте товари на своєму сайті, маркетплейсі чи в соцмережах.' },
-            { title: 'Передайте й оплатіть замовлення', text: 'Надішліть нам товар, ПІБ і телефон покупця, відділення та свою ціну продажу, оплатіть дроп-ціну. ТТН створюємо ми.' },
+            { title: 'Вивантажте товари', text: 'Завантажте весь каталог в Excel, PDF або XML — без реєстрації.' },
+            { title: 'Продавайте', text: 'Виставте товари на своєму сайті, маркетплейсі чи в соцмережах.' },
+            { title: 'Оформіть замовлення', text: 'Додайте товар у кошик, в оплаті виберіть «Дропшипінг», вкажіть отримувача й свою ціну, оплатіть дроп-ціну. ТТН створюємо ми.' },
             { title: 'Отримайте прибуток', text: 'Відправляємо протягом 1 робочого дня. Коли клієнт забрав посилку, переказуємо накладений платіж вам на картку.' },
           ]}
         />
-      </section>
-
-      {/* ───── Прайс ───── */}
-      <section id="export" className="scroll-mt-24">
-        <SectionHead
-          eyebrow="Прайс"
-          title="Вивантажте товари у зручному форматі"
-          text={`Ціни сайту та дроп-ціни (+${DROP_SERVICE_PERCENT}%) з фото, описами й посиланнями. Оберіть категорію або забирайте весь каталог.`}
-        />
-        <PriceListExport categories={categories} />
       </section>
 
       {/* ───── Бренди ───── */}
@@ -228,7 +255,7 @@ export default function DropshippingPage() {
             <p className="text-[15px] font-semibold text-accent-bright">Старт за 1 день</p>
             <h2 className="display-lg mt-2">Почніть заробляти на дропшипінгу</h2>
             <p className="mt-5 text-[17px] leading-relaxed text-white/70">
-              Залиште заявку — підключимо, надішлемо прайс і розкажемо, як швидко отримати перші продажі.
+              Оформлюйте замовлення своїх клієнтів прямо на сайті — ми відправимо їх від нашого ФОП.
             </p>
           </div>
           <div className="mt-10 grid gap-3 text-[15px]">
@@ -253,13 +280,36 @@ export default function DropshippingPage() {
             </Link>
           </div>
         </div>
-        <div className="panel p-6 sm:p-10">
-          <h3 className="mb-6 text-[24px] font-semibold tracking-tight">Заявка на дропшипінг</h3>
-          <PartnerLeadForm
-            type="dropshipping"
-            channelPlaceholder="Instagram, Prom, Rozetka, власний сайт…"
-            submitLabel="Почати продавати"
-          />
+        <div className="panel flex flex-col p-6 sm:p-10">
+          <h3 className="text-[24px] font-semibold tracking-tight">Оформити дроп-замовлення</h3>
+          <ol className="mt-6 space-y-5 text-[15px] leading-relaxed text-ink-2">
+            {[
+              ['Додайте товар у кошик', 'Знайдіть у каталозі те, що замовив ваш клієнт.'],
+              ['В оплаті виберіть «Дропшипінг»', 'Вкажіть, кому й куди відправити, від кого, та свою ціну для клієнта.'],
+              ['Оплатіть дроп-ціну', 'Реквізити й номер замовлення — одразу після оформлення.'],
+            ].map(([title, text], i) => (
+              <li key={title} className="flex gap-4">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[14px] font-semibold text-accent">{i + 1}</span>
+                <span>
+                  <b className="block text-[17px] font-semibold text-ink">{title}</b>
+                  {text}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
+            <DropOrderLink href="/catalog" className="btn-primary btn-lg">
+              Вибрати товар
+              <ArrowRight className="h-5 w-5" />
+            </DropOrderLink>
+            <DropOrderLink href="/checkout" className="link-more text-[15px]">
+              Товар уже в кошику
+              <ChevronRight className="h-4 w-4" />
+            </DropOrderLink>
+          </div>
+          <p className="mt-6 text-[14px] text-ink-3">
+            Залишились питання? <Link href="/contacts" className="text-accent hover:underline">Напишіть нам</Link>.
+          </p>
         </div>
       </section>
     </div>

@@ -1,6 +1,7 @@
 import dbConnect from '@/lib/dbConnect';
 import Order from '@/app/api/models/Order';
 import { checkAdminAuth, unauthorizedResponse } from '@/lib/adminAuth';
+import { formatCard } from '@/lib/payoutCard';
 import { isOrderStatus, normalizeOrderStatus, ORDER_STATUS_LABELS } from '@/lib/orderStatus';
 
 /** Вивантаження замовлень у CSV для Excel (UTF-8 з BOM, розділювач «;») */
@@ -29,7 +30,7 @@ export async function GET(req: Request) {
     if (/^[=@\t]/.test(s) || /^[+-][^\d]/.test(s)) s = `'${s}`;
     return `"${s.replace(/"/g, '""')}"`;
   };
-  const head = ['Дата', '№', 'Статус', 'Імʼя', 'Прізвище', 'Телефон', 'Email', 'Місто', 'Відділення', 'Оплата', 'Сума', 'ТТН', 'Товари', 'Коментар клієнта', 'Примітка менеджера', 'Джерело', 'Промокод'];
+  const head = ['Дата', '№', 'Статус', 'Імʼя', 'Прізвище', 'Телефон', 'Email', 'Місто', 'Відділення', 'Оплата', 'Сума', 'ТТН', 'Товари', 'Коментар клієнта', 'Примітка менеджера', 'Джерело', 'Промокод', 'Дропшипер', 'Телефон дропшипера', 'Накладений платіж', 'Картка для виплати'];
   const lines = orders.map((o) =>
     [
       new Date(o.createdAt).toLocaleString('uk-UA'),
@@ -49,6 +50,10 @@ export async function GET(req: Request) {
       o.managerNote,
       o.utm ? [o.utm.utm_source, o.utm.utm_campaign].filter(Boolean).join(' / ') : '',
       o.promo ? `${o.promo.code} −${o.promo.discount}` : '',
+      ...(o.partner?.type === 'drop'
+        ? // пробіли в номері картки — щоб Excel не перетворив його на 4,44E+15
+          [o.partner.sellerName, o.partner.sellerPhone, o.partner.codAmount, formatCard(o.partner.payoutCard ?? '')]
+        : ['', '', '', '']),
     ]
       .map(cell)
       .join(';')
